@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Disposito.Application\Disposito.Application.csproj" />
+    <ProjectReference Include="..\Disposito.Infrastructure\Disposito.Infrastructure.csproj" />
+    <ProjectReference Include="..\Disposito.Contract\Disposito.Contract.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>
