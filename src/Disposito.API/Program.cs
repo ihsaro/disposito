@@ -4,6 +4,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 var app = builder.Build();
 
-app.MapMediaEndpoints();
+app
+    .MapEventEndpoints()
+    .MapItemEndpoints();
 
 app.Run();
