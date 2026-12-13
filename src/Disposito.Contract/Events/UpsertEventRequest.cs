@@ -1,6 +1,3 @@
 namespace Disposito.Contract.Events;
 
-public class UpsertEventRequest
-{
-    
-}
+public class UpsertEventRequest { }

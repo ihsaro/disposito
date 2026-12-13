@@ -27,7 +27,7 @@ public class Error
         Messages.Add(message);
         return this;
     }
-    
+
     public Error AddErrors(IEnumerable<string> messages)
     {
         Messages.AddRange(messages);
