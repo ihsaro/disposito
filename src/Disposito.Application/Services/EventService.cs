@@ -1,10 +1,18 @@
 using Disposito.Application.Services.Interfaces;
 using Disposito.Contract.Events;
+using Disposito.Domain.Architecture.Persistence;
 using Disposito.Domain.Architecture.Result;
+using Disposito.Domain.Architecture.Session;
+using Disposito.Domain.Entities;
+using Disposito.Domain.Repositories;
 
 namespace Disposito.Application.Services;
 
-public class EventService : IEventService
+public class EventService(
+    IApplicationDbContext db,
+    IRepository<Event> eventRepository,
+    ISessionAgent session
+) : IEventService
 {
     public Task<Result<EventResponse>> CreateEvent(UpsertEventRequest request, CancellationToken ct)
     {

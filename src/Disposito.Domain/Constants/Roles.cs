@@ -3,5 +3,5 @@ namespace Disposito.Domain.Constants;
 public static class Roles
 {
     public const string Admin = "Admin";
-    public const string Guest = "Guest";
+    public const string User = "User";
 }
