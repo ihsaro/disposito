@@ -8,7 +8,7 @@ public static class ItemsEndpoints
 {
     public static IEndpointRouteBuilder MapItemsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("Items").WithTags("Items");
+        var group = app.MapGroup("items").WithTags("Items");
 
         group.MapDelete("{itemId:int}", DeleteItem);
 
