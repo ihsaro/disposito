@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace Disposito.Domain.Architecture.Specification;
+namespace Disposito.Domain.Architecture.Specification.Interfaces;
 
 public interface ISpecification<T>
 {

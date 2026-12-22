@@ -1,9 +1,15 @@
 using Disposito.API.Routes;
+using Disposito.Application;
+using Disposito.Infrastructure;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+
+builder
+    .Services.RegisterApplicationDependencies()
+    .RegisterInfrastructureDependencies(builder.Configuration);
 
 var app = builder.Build();
 

@@ -1,4 +1,4 @@
-namespace Disposito.Domain.Architecture.Persistence;
+namespace Disposito.Domain.Architecture.Persistence.Interfaces;
 
 public interface IApplicationDbContext
 {

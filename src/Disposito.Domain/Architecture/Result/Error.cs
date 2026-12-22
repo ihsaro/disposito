@@ -3,7 +3,7 @@ namespace Disposito.Domain.Architecture.Result;
 public class Error
 {
     public List<string> Messages { get; private set; } = [];
-    public required ErrorType Type { get; set; }
+    public ErrorType Type { get; set; }
 
     public Error(ErrorType type)
     {

@@ -1,0 +1,17 @@
+using Disposito.Application.Services;
+using Disposito.Application.Services.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Disposito.Application;
+
+public static class ApplicationDependencyResolver
+{
+    public static IServiceCollection RegisterApplicationDependencies(
+        this IServiceCollection services
+    )
+    {
+        services.AddTransient<IAuthenticationService, AuthenticationService>();
+
+        return services;
+    }
+}

@@ -1,4 +1,4 @@
-using Disposito.Domain.Architecture.Specification;
+using Disposito.Domain.Architecture.Specification.Interfaces;
 using Disposito.Domain.Entities;
 using Disposito.Domain.Repositories;
 using Disposito.Infrastructure.Persistence;

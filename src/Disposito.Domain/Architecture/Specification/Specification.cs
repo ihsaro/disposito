@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Disposito.Domain.Architecture.Specification.Interfaces;
 
 namespace Disposito.Domain.Architecture.Specification;
 

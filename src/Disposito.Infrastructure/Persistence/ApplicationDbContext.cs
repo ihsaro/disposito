@@ -1,5 +1,5 @@
 using System.Reflection;
-using Disposito.Domain.Architecture.Persistence;
+using Disposito.Domain.Architecture.Persistence.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
