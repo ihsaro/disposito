@@ -1,26 +1,16 @@
-using System.Security.Claims;
-using System.Text;
+using Disposito.Contract.Constants;
 using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Result;
-using Disposito.Domain.Constants;
 using Disposito.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace Disposito.Infrastructure.Identity;
 
-public class IdentityAgent(
-    ApplicationDbContext db,
-    IOptions<JwtOptions> jwtOptions,
-    UserManager<IdentityUser<int>> userManager
-) : IIdentityAgent
+public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int>> userManager)
+    : IIdentityAgent
 {
-    private const string RoleClaim = "role";
-
-    public async Task<Result<string>> Authenticate(
+    public async Task<Result<AuthenticatedUser>> Authenticate(
         string emailAddress,
         string password,
         CancellationToken ct
@@ -45,7 +35,7 @@ public class IdentityAgent(
 
         var roles = await userManager.GetRolesAsync(user);
 
-        return CreateAccessToken(user, roles);
+        return new AuthenticatedUser(user.Email ?? emailAddress, [.. roles], user.Id);
     }
 
     public async Task<Result<int>> CreateUser(
@@ -77,32 +67,5 @@ public class IdentityAgent(
         await transaction.CommitAsync(ct);
 
         return user.Id;
-    }
-
-    private string CreateAccessToken(IdentityUser<int> user, IEnumerable<string> roles)
-    {
-        var options = jwtOptions.Value;
-
-        // One claim per role, which the token holds as an array when the user has several.
-        List<Claim> claims =
-        [
-            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            .. roles.Select(role => new Claim(RoleClaim, role)),
-        ];
-
-        var descriptor = new SecurityTokenDescriptor
-        {
-            Audience = options.Audience,
-            Expires = DateTime.UtcNow.Add(options.AccessTokenLifetime),
-            Issuer = options.Issuer,
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.SigningKey)),
-                SecurityAlgorithms.HmacSha256
-            ),
-            Subject = new ClaimsIdentity(claims),
-        };
-
-        return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 }

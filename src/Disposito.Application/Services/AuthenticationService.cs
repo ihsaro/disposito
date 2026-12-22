@@ -1,13 +1,15 @@
 using Disposito.Application.Services.Interfaces;
 using Disposito.Contract.Authentication;
 using Disposito.Contract.Users;
+using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Result;
 using Disposito.Domain.Constants;
 
 namespace Disposito.Application.Services;
 
-internal class AuthenticationService(IIdentityAgent identityAgent) : IAuthenticationService
+internal class AuthenticationService(IIdentityAgent identityAgent, ITokenAgent tokenAgent)
+    : IAuthenticationService
 {
     public async Task<Result<LoginResponse>> Login(LoginRequest request, CancellationToken ct)
     {
@@ -15,7 +17,7 @@ internal class AuthenticationService(IIdentityAgent identityAgent) : IAuthentica
 
         return result switch
         {
-            string accessToken => new LoginResponse(accessToken),
+            AuthenticatedUser user => new LoginResponse(tokenAgent.CreateAccessToken(user)),
             Error error => error,
         };
     }

@@ -5,8 +5,34 @@ namespace Disposito.Application.Mappers;
 
 public static class EventMappers
 {
+    extension(Event src)
+    {
+        public EventResponse ToEventResponse()
+        {
+            return new EventResponse(
+                Description: src.Description,
+                EndDate: src.EndDate,
+                EventId: src.Id,
+                IsPublished: src.IsPublished,
+                Name: src.Name,
+                PerPersonItemLimit: src.PerPersonItemLimit,
+                StartDate: src.StartDate
+            );
+        }
+    }
+
     extension(UpsertEventRequest src)
     {
+        public void ApplyTo(Event dest)
+        {
+            dest.Description = src.Description;
+            dest.EndDate = src.EndDate;
+            dest.IsPublished = src.IsPublished;
+            dest.Name = src.Name;
+            dest.PerPersonItemLimit = src.PerPersonItemLimit;
+            dest.StartDate = src.StartDate;
+        }
+
         public Event ToEvent()
         {
             return new Event

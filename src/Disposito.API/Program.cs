@@ -1,3 +1,5 @@
+using Disposito.API;
+using Disposito.API.Filters;
 using Disposito.API.Routes;
 using Disposito.Application;
 using Disposito.Infrastructure;
@@ -8,7 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 builder
-    .Services.RegisterApplicationDependencies()
+    .Services.RegisterApiDependencies(builder.Configuration)
+    .RegisterApplicationDependencies()
     .RegisterInfrastructureDependencies(builder.Configuration);
 
 var app = builder.Build();
@@ -19,6 +22,14 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.MapAuthenticationEndpoints().MapEventsEndpoints().MapItemsEndpoints().MapUsersEndpoints();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGroup(string.Empty)
+    .AddEndpointFilterFactory(ValidationFilter.Create)
+    .MapAuthenticationEndpoints()
+    .MapEventsEndpoints()
+    .MapItemsEndpoints()
+    .MapUsersEndpoints();
 
 app.Run();

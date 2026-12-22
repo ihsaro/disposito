@@ -5,13 +5,17 @@ namespace Disposito.Domain.Architecture.Identity.Interfaces;
 public interface IIdentityAgent
 {
     /// <summary>
-    /// Checks the credentials of a user and issues an access token holding every role of the user
+    /// Checks the credentials of a user
     /// </summary>
     /// <param name="emailAddress">Email address of the user</param>
     /// <param name="password">Password of the user</param>
     /// <param name="ct">Cancellation token</param>
-    /// <returns>Access token, or an Unauthorized error if the credentials are invalid or the user is locked out</returns>
-    Task<Result<string>> Authenticate(string emailAddress, string password, CancellationToken ct);
+    /// <returns>User along with every role of it, or an Unauthorized error if the credentials are invalid or the user is locked out</returns>
+    Task<Result<AuthenticatedUser>> Authenticate(
+        string emailAddress,
+        string password,
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Creates a user and assigns it a role, both or neither being saved
