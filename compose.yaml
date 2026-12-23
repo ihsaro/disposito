@@ -1,0 +1,62 @@
+# Runs the entire application for development. The credentials below are for local use only,
+# hence every port being published to this machine alone.
+
+name: disposito
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/Disposito.API/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Disposito: Host=database;Port=5432;Database=disposito;Username=postgres;Password=postgres
+    ports:
+      - "127.0.0.1:5037:8080"
+    volumes:
+      - storage-data:/items
+    depends_on:
+      database:
+        condition: service_healthy
+      storage:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: src/Disposito.Web/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:5145:8080"
+
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: disposito
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - database-data:/var/lib/postgresql
+    healthcheck:
+      # Goes through TCP, which Postgres only listens on once the database is created.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "disposito"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Holds the pictures and videos of the items in /items, a volume shared with the API.
+  storage:
+    image: ubuntu:26.04
+    # The volume starts out owned by root, so it is handed to 1654, the non-root user the API runs as.
+    command: ["sh", "-c", "chown 1654:1654 /items && exec sleep infinity"]
+    # Lets the container stop right away, as sleep ignores the stop signal when it is the main process.
+    init: true
+    volumes:
+      - storage-data:/items
+
+volumes:
+  database-data:
+  storage-data:
