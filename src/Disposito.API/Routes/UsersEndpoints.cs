@@ -1,3 +1,5 @@
+using Disposito.API.Authorization;
+using Disposito.Application.Services.Interfaces;
 using Disposito.Contract.Items;
 using Disposito.Contract.Users;
 using Disposito.Domain.Architecture.Result;
@@ -10,29 +12,103 @@ public static class UsersEndpoints
 {
     public static IEndpointRouteBuilder MapUsersEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("users").WithTags("Users");
+        var group = app.MapGroup("users")
+            .WithTags("Users")
+            .RequireAuthorization(Policies.AdminOnly);
 
+        group.MapPost("admins", CreateAdmin);
         group.MapDelete("{userId:int}", DeleteUser);
         group.MapGet("{userId:int}", GetUser);
         group.MapGet("{userId:int}/items", ListItems);
         group.MapGet("", ListUsers);
+        group.MapPut("{userId:int}/admin", MakeAdmin);
 
         return app;
     }
 
-    private static Task<Ok<Result>> DeleteUser([FromRoute] int userId, CancellationToken ct) =>
-        throw new NotImplementedException();
-
-    private static Task<Ok<Result<UserResponse>>> GetUser(
-        [FromRoute] int userId,
+    private static async Task<
+        Results<Created<Result<UserResponse>>, BadRequest<Result<UserResponse>>>
+    > CreateAdmin(
+        [FromBody] CreateAdminRequest request,
+        [FromServices] IUserService userService,
         CancellationToken ct
-    ) => throw new NotImplementedException();
+    )
+    {
+        var result = await userService.CreateAdmin(request, ct);
 
-    private static Task<Ok<Result<IEnumerable<ItemResponse>>>> ListItems(
+        return result switch
+        {
+            UserResponse user => TypedResults.Created($"/users/{user.UserId}", result),
+            Error => TypedResults.BadRequest(result),
+        };
+    }
+
+    private static async Task<Results<Ok<Result>, BadRequest<Result>, NotFound<Result>>> DeleteUser(
         [FromRoute] int userId,
+        [FromServices] IUserService userService,
         CancellationToken ct
-    ) => throw new NotImplementedException();
+    )
+    {
+        var result = await userService.DeleteUser(userId, ct);
 
-    private static Task<Ok<Result<IEnumerable<UserResponse>>>> ListUsers(CancellationToken ct) =>
-        throw new NotImplementedException();
+        // HttpResults.Ok clashes with Result's Ok case, hence the discard.
+        return result switch
+        {
+            Error { Type: ErrorType.NotFound } => TypedResults.NotFound(result),
+            Error => TypedResults.BadRequest(result),
+            _ => TypedResults.Ok(result),
+        };
+    }
+
+    private static async Task<
+        Results<Ok<Result<UserResponse>>, NotFound<Result<UserResponse>>>
+    > GetUser([FromRoute] int userId, [FromServices] IUserService userService, CancellationToken ct)
+    {
+        var result = await userService.GetUser(userId, ct);
+
+        return result switch
+        {
+            UserResponse => TypedResults.Ok(result),
+            Error => TypedResults.NotFound(result),
+        };
+    }
+
+    private static async Task<
+        Results<Ok<Result<IEnumerable<ItemResponse>>>, NotFound<Result<IEnumerable<ItemResponse>>>>
+    > ListItems(
+        [FromRoute] int userId,
+        [FromServices] IUserService userService,
+        CancellationToken ct
+    )
+    {
+        var result = await userService.ListItems(userId, ct);
+
+        return result switch
+        {
+            IEnumerable<ItemResponse> => TypedResults.Ok(result),
+            Error => TypedResults.NotFound(result),
+        };
+    }
+
+    private static async Task<Ok<Result<IEnumerable<UserResponse>>>> ListUsers(
+        [FromServices] IUserService userService,
+        CancellationToken ct
+    ) => TypedResults.Ok(await userService.ListUsers(ct));
+
+    private static async Task<
+        Results<Ok<Result<UserResponse>>, NotFound<Result<UserResponse>>>
+    > MakeAdmin(
+        [FromRoute] int userId,
+        [FromServices] IUserService userService,
+        CancellationToken ct
+    )
+    {
+        var result = await userService.MakeAdmin(userId, ct);
+
+        return result switch
+        {
+            UserResponse => TypedResults.Ok(result),
+            Error => TypedResults.NotFound(result),
+        };
+    }
 }

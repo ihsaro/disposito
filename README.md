@@ -2,7 +2,7 @@
 
 ## Creating an admin
 
-Everyone who registers gets the `User` role, and the API has no endpoint to change it. To create an admin, register an account, then run [`scripts/create-admin.sql`](scripts/create-admin.sql).
+Everyone who registers gets the `User` role, and only an admin can create other admins through the API. To create the first one, register an account, then run [`scripts/create-admin.sql`](scripts/create-admin.sql).
 
 Run every command below from the root of the repository.
 
@@ -60,6 +60,13 @@ It worked if the output contains `"admin@example.com" is now an admin.` If no ac
 ### 4. Log in again
 
 The role is part of the access token, so a token issued before this step keeps the old role until it expires, one hour after login.
+
+### Creating more admins
+
+Once logged in, an admin can create others through the API, without the script:
+
+- `POST /users/admins` creates a new admin account from an email and a password.
+- `PUT /users/{userId}/admin` makes an existing account an admin.
 
 ### Good to know
 

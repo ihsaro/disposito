@@ -33,7 +33,7 @@ internal class AuthenticationService(IIdentityAgent identityAgent, ITokenAgent t
 
         return result switch
         {
-            int userId => new UserResponse(request.EmailAddress, userId),
+            int userId => new UserResponse(request.EmailAddress, [Roles.User], userId),
             Error error => error,
         };
     }

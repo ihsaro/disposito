@@ -21,4 +21,8 @@ public static class Errors
     /* Session */
     public const string NoAuthenticatedUser = "NoAuthenticatedUser";
     public const string NoRequestInProgress = "NoRequestInProgress";
+
+    /* Users */
+    public const string CannotDeleteOwnAccount = "CannotDeleteOwnAccount";
+    public const string UserNotFound = "UserNotFound";
 }

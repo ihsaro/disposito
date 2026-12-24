@@ -31,4 +31,35 @@ public interface IIdentityAgent
         string role,
         CancellationToken ct
     );
+
+    /// <summary>
+    /// Deletes a user, doing nothing if it is already gone
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="ct">Cancellation token</param>
+    Task DeleteUser(int userId, CancellationToken ct);
+
+    /// <summary>
+    /// Gets a user
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>User along with every role of it, or a NotFound error if it does not exist</returns>
+    Task<Result<UserAccount>> GetUser(int userId, CancellationToken ct);
+
+    /// <summary>
+    /// Gets every user, from the oldest to the newest
+    /// </summary>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>Users along with every role of theirs</returns>
+    Task<IReadOnlyList<UserAccount>> ListUsers(CancellationToken ct);
+
+    /// <summary>
+    /// Makes a role the only one of a user, in place of any other it has
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="role">Role to be assigned to the user</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>User along with its new role, or a NotFound error if it does not exist</returns>
+    Task<Result<UserAccount>> SetRole(int userId, string role, CancellationToken ct);
 }
