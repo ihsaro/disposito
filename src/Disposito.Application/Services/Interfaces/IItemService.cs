@@ -7,6 +7,7 @@ namespace Disposito.Application.Services.Interfaces;
 public interface IItemService
 {
     Task<Result> DeleteItem(int itemId, CancellationToken ct);
+    Task<Result<ItemContent>> GetItemContent(int itemId, CancellationToken ct);
     Task<Result<IEnumerable<ItemResponse>>> ListItems(int eventId, CancellationToken ct);
     Task<Result<IEnumerable<ItemResponse>>> UploadItems(
         int eventId,

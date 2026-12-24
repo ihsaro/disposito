@@ -10,6 +10,26 @@ public class StorageAgent(IOptions<StorageOptions> storageOptions) : IStorageAge
 
     public void Delete(string reference) => File.Delete(Path.Combine(_rootPath, reference));
 
+    public Stream? Open(string reference)
+    {
+        try
+        {
+            // Lets the file be deleted while it is being read, which Windows refuses by default.
+            return new FileStream(
+                Path.Combine(_rootPath, reference),
+                new FileStreamOptions
+                {
+                    Options = FileOptions.Asynchronous,
+                    Share = FileShare.Read | FileShare.Delete,
+                }
+            );
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
     public async Task<string> Save(Stream content, string extension, CancellationToken ct)
     {
         Directory.CreateDirectory(_rootPath);

@@ -48,6 +48,32 @@ public class ItemService(
         return new Ok();
     }
 
+    public async Task<Result<ItemContent>> GetItemContent(int itemId, CancellationToken ct)
+    {
+        var isAdmin = IsAdmin();
+        var userId = session.UserId;
+
+        // Same items as the ones listed, hence users not seeing theirs while the event is unpublished.
+        var item = await itemRepository.GetAsync(
+            new Specification<Item>
+            {
+                Criteria = x =>
+                    x.Id == itemId && (isAdmin || (x.CreatedBy == userId && x.Event.IsPublished)),
+            },
+            ct
+        );
+
+        // The file is already gone if deleting the item failed halfway.
+        if (item is null || storage.Open(item.FileReference) is not { } content)
+            return new Error(Errors.ItemNotFound, ErrorType.NotFound);
+
+        // The name comes from the user who uploaded the file, so it is given the extension of what
+        // the file really is. Otherwise, a picture could be downloaded as a web page or a script.
+        var fileName = Path.ChangeExtension(item.FileName, Path.GetExtension(item.FileReference));
+
+        return new ItemContent(content, item.ContentType, fileName);
+    }
+
     public async Task<Result<IEnumerable<ItemResponse>>> ListItems(
         int eventId,
         CancellationToken ct

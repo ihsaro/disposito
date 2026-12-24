@@ -9,6 +9,13 @@ public interface IStorageAgent
     void Delete(string reference);
 
     /// <summary>
+    /// Opens a file for reading
+    /// </summary>
+    /// <param name="reference">Reference returned when the file was saved</param>
+    /// <returns>Content of the file, to be disposed of by the caller, or null if the file is gone</returns>
+    Stream? Open(string reference);
+
+    /// <summary>
     /// Saves a file under a generated name, leaving nothing behind if it cannot be saved entirely
     /// </summary>
     /// <param name="content">Content of the file</param>
