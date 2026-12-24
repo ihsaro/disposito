@@ -12,6 +12,12 @@ public static class Errors
     public const string InvalidEventName = "InvalidEventName";
     public const string InvalidPerPersonItemLimit = "InvalidPerPersonItemLimit";
 
+    /* Items */
+    public const string InvalidItemType = "InvalidItemType";
+    public const string ItemLimitExceeded = "ItemLimitExceeded";
+    public const string ItemNotFound = "ItemNotFound";
+    public const string NoItemUploaded = "NoItemUploaded";
+
     /* Session */
     public const string NoAuthenticatedUser = "NoAuthenticatedUser";
     public const string NoRequestInProgress = "NoRequestInProgress";

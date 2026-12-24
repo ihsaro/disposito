@@ -1,9 +1,12 @@
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Persistence.Interfaces;
+using Disposito.Domain.Architecture.Storage;
+using Disposito.Domain.Architecture.Storage.Interfaces;
 using Disposito.Domain.Repositories;
 using Disposito.Infrastructure.Identity;
 using Disposito.Infrastructure.Persistence;
 using Disposito.Infrastructure.Repositories;
+using Disposito.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -32,6 +35,9 @@ public static class InfrastructureDependencyResolver
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
         services.AddScoped<IIdentityAgent, IdentityAgent>();
+
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
+        services.AddScoped<IStorageAgent, StorageAgent>();
 
         return services;
     }

@@ -1,9 +1,9 @@
+using Disposito.API.Authorization;
+using Disposito.Application.Media;
 using Disposito.Application.Services.Interfaces;
 using Disposito.Contract.Events;
 using Disposito.Contract.Items;
 using Disposito.Domain.Architecture.Result;
-using Disposito.Domain.Constants;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,19 +15,22 @@ public static class EventsEndpoints
     {
         var group = app.MapGroup("/events").WithTags("Events").RequireAuthorization();
 
-        group.MapPost("/", CreateEvent).RequireAuthorization(AdminOnly);
-        group.MapDelete("/{eventId:int}", DeleteEvent).RequireAuthorization(AdminOnly);
+        group.MapPost("/", CreateEvent).RequireAuthorization(Policies.AdminOnly);
+        group.MapDelete("/{eventId:int}", DeleteEvent).RequireAuthorization(Policies.AdminOnly);
         group.MapGet("/{eventId:int}", GetEvent);
         group.MapGet("/", ListEvents);
         group.MapGet("/{eventId:int}/items", ListItems);
-        group.MapPut("/{eventId:int}", UpdateEvent).RequireAuthorization(AdminOnly);
-        group.MapPost("/{eventId:int}/items", UploadItems);
+        group.MapPut("/{eventId:int}", UpdateEvent).RequireAuthorization(Policies.AdminOnly);
+
+        // Forms are protected against forged requests by default, which only matters with cookies:
+        // access tokens are never sent by the browser on its own.
+        group
+            .MapPost("/{eventId:int}/items", UploadItems)
+            .RequireAuthorization(Policies.UserOnly)
+            .DisableAntiforgery();
 
         return app;
     }
-
-    private static void AdminOnly(AuthorizationPolicyBuilder policy) =>
-        policy.RequireRole(Roles.Admin);
 
     private static async Task<
         Results<Created<Result<EventResponse>>, BadRequest<Result<EventResponse>>>
@@ -84,10 +87,22 @@ public static class EventsEndpoints
         CancellationToken ct
     ) => TypedResults.Ok(await eventService.ListEvents(ct));
 
-    private static Task<Ok<Result<IEnumerable<ItemResponse>>>> ListItems(
+    private static async Task<
+        Results<Ok<Result<IEnumerable<ItemResponse>>>, NotFound<Result<IEnumerable<ItemResponse>>>>
+    > ListItems(
         [FromRoute] int eventId,
+        [FromServices] IItemService itemService,
         CancellationToken ct
-    ) => throw new NotImplementedException();
+    )
+    {
+        var result = await itemService.ListItems(eventId, ct);
+
+        return result switch
+        {
+            IEnumerable<ItemResponse> => TypedResults.Ok(result),
+            Error => TypedResults.NotFound(result),
+        };
+    }
 
     private static async Task<
         Results<
@@ -112,9 +127,30 @@ public static class EventsEndpoints
         };
     }
 
-    private static Task<Ok<Result>> UploadItems(
+    private static async Task<
+        Results<
+            Created<Result<IEnumerable<ItemResponse>>>,
+            BadRequest<Result<IEnumerable<ItemResponse>>>,
+            NotFound<Result<IEnumerable<ItemResponse>>>
+        >
+    > UploadItems(
         [FromRoute] int eventId,
         [FromForm] IFormFileCollection files,
+        [FromServices] IItemService itemService,
         CancellationToken ct
-    ) => throw new NotImplementedException();
+    )
+    {
+        var result = await itemService.UploadItems(
+            eventId,
+            [.. files.Select(x => new MediaFile(x.OpenReadStream(), x.FileName, x.Length))],
+            ct
+        );
+
+        return result switch
+        {
+            IEnumerable<ItemResponse> => TypedResults.Created($"/events/{eventId}/items", result),
+            Error { Type: ErrorType.NotFound } => TypedResults.NotFound(result),
+            Error => TypedResults.BadRequest(result),
+        };
+    }
 }

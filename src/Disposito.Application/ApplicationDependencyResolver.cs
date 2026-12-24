@@ -12,6 +12,7 @@ public static class ApplicationDependencyResolver
     {
         services.AddTransient<IAuthenticationService, AuthenticationService>();
         services.AddTransient<IEventService, EventService>();
+        services.AddTransient<IItemService, ItemService>();
 
         return services;
     }

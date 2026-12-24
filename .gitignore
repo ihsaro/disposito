@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Items uploaded while the API runs outside of Docker
+App_Data/
+
 # User-specific files
 *.rsuser
 *.suo

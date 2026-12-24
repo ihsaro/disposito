@@ -6,6 +6,7 @@ using Disposito.Domain.Architecture.Persistence.Interfaces;
 using Disposito.Domain.Architecture.Result;
 using Disposito.Domain.Architecture.Session.Interfaces;
 using Disposito.Domain.Architecture.Specification;
+using Disposito.Domain.Architecture.Storage.Interfaces;
 using Disposito.Domain.Constants;
 using Disposito.Domain.Entities;
 using Disposito.Domain.Repositories;
@@ -15,7 +16,8 @@ namespace Disposito.Application.Services;
 public class EventService(
     IApplicationDbContext db,
     IRepository<Event> eventRepository,
-    ISessionAgent session
+    ISessionAgent session,
+    IStorageAgent storage
 ) : IEventService
 {
     public async Task<Result<EventResponse>> CreateEvent(
@@ -33,13 +35,22 @@ public class EventService(
 
     public async Task<Result> DeleteEvent(int eventId, CancellationToken ct)
     {
-        var @event = await eventRepository.GetByIdAsync(eventId, ct);
+        var @event = await eventRepository.GetAsync(
+            new Specification<Event> { Criteria = x => x.Id == eventId, Includes = [x => x.Items] },
+            ct
+        );
 
         if (@event is null)
             return new Error(Errors.EventNotFound, ErrorType.NotFound);
 
+        // The items are deleted along with the event, hence their files too. These go first, so that
+        // a failure leaves the references behind and the deletion can be tried again. For the same
+        // reason, it can no longer be cancelled from here.
+        foreach (var item in @event.Items)
+            storage.Delete(item.FileReference);
+
         eventRepository.Delete(@event);
-        await db.CommitAsync(ct);
+        await db.CommitAsync(CancellationToken.None);
 
         return new Ok();
     }
