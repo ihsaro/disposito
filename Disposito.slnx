@@ -4,6 +4,9 @@
     <File Path="compose.yaml" />
     <File Path="Directory.Packages.props" />
   </Folder>
+  <Folder Name="/Solution Items/scripts/">
+    <File Path="scripts/create-admin.sql" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Disposito.API/Disposito.API.csproj" />
     <Project Path="src/Disposito.Application/Disposito.Application.csproj" />
