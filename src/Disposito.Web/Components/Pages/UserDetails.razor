@@ -1,0 +1,111 @@
+@page "/users/{UserId:int}"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+@if (_user is not null)
+{
+    <PageTitle>@_user.EmailAddress · Disposito</PageTitle>
+
+    <header class="event-header">
+        <div class="page-title">
+            <h1 class="text-break">@_user.EmailAddress</h1>
+            @if (_isManageable)
+            {
+                <div class="d-flex align-items-center gap-3">
+                    @if (!_user.IsAdmin)
+                    {
+                        <button type="button" class="btn-subtle" data-bs-toggle="dialog" data-bs-target="#make-admin">Make admin</button>
+                    }
+                    <button type="button" class="btn-text theme-danger" data-bs-toggle="dialog" data-bs-target="#delete-user">Delete</button>
+                </div>
+            }
+        </div>
+        <p class="fg-3">@(_user.IsAdmin ? "Admin" : "Guest") · @_items.Count @(_items.Count == 1 ? "upload" : "uploads")</p>
+    </header>
+
+    <ErrorAlert Error="_error" />
+
+    @if (_items.Count == 0)
+    {
+        <EmptyState Title="No uploads">Photos and videos of this account show up here.</EmptyState>
+    }
+
+    @foreach (var items in _items.GroupBy(x => x.EventId))
+    {
+        <section class="event-section">
+            <h2><a href="@($"/events/{items.Key}")">@_events.GetValueOrDefault(items.Key, "Event")</a></h2>
+            <ContactSheet Items="[.. items]">
+                <Caption>
+                    <span class="frame-status">@(context.IsApproved ? "Shared" : "In review")</span>
+                </Caption>
+            </ContactSheet>
+        </section>
+    }
+
+    @if (_isManageable)
+    {
+        @if (!_user.IsAdmin)
+        {
+            <ConfirmDialog Id="make-admin" Title="Make this person an admin?" ConfirmText="Make admin" OnConfirm="MakeAdmin">
+                <p>Admins see and manage every event, photo and account. They can still switch to guest to upload their own photos. This can't be undone from here.</p>
+            </ConfirmDialog>
+        }
+        <ConfirmDialog Id="delete-user" Title="Delete this account?" ConfirmText="Delete" IsDangerous OnConfirm="Delete">
+            <p>All of its photos and videos will be deleted with it. This can't be undone.</p>
+        </ConfirmDialog>
+    }
+}
+
+@code {
+    private ApiError? _error;
+    private Dictionary<int, string> _events = [];
+    private bool _isManageable;
+    private List<ItemResponse> _items = [];
+    private UserResponse? _user;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [Parameter]
+    public int UserId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+
+        var userTask = Api.GetUser(UserId, ct);
+        var itemsTask = Api.ListUserItems(UserId, ct);
+        var eventsTask = Api.ListEvents(ct);
+
+        if (await userTask is not UserResponse user || await itemsTask is not List<ItemResponse> items)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // The API refuses admins to delete their own account.
+        _isManageable = user.UserId != HttpContext.User.UserId;
+        _items = items;
+        _user = user;
+
+        if (await eventsTask is List<EventResponse> events)
+            _events = events.ToDictionary(x => x.EventId, x => x.Name);
+    }
+
+    private async Task Delete()
+    {
+        _error = await Api.DeleteUser(UserId, HttpContext.RequestAborted);
+
+        if (_error is null)
+            Navigation.NavigateTo("/users");
+    }
+
+    private async Task MakeAdmin()
+    {
+        _error = await Api.MakeAdmin(UserId, HttpContext.RequestAborted);
+
+        if (_error is null)
+            Navigation.NavigateTo($"/users/{UserId}");
+    }
+}

@@ -1,0 +1,64 @@
+@page "/register"
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Create an account · Disposito</PageTitle>
+
+<div class="narrow">
+    <h1>Create an account</h1>
+    <ErrorAlert Error="_error" />
+
+    <EditForm Model="Form" FormName="register" OnValidSubmit="SignUp" class="vstack gap-6">
+        <DataAnnotationsValidator />
+        <NewCredentialsFields Form="Form!" IsOwnAccount />
+        <button type="submit" class="btn-solid theme-inverse btn-lg">Create an account</button>
+    </EditForm>
+
+    <p class="fg-3">Already have one? <a href="@Navigation.GetUriWithQueryParameters("/login", new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl })">Log in</a></p>
+</div>
+
+@code {
+    private ApiError? _error;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private CredentialsForm? Form { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override void OnInitialized() => Form ??= new CredentialsForm();
+
+    private async Task SignUp()
+    {
+        var ct = HttpContext.RequestAborted;
+        var registration = await Api.Register(
+            new RegisterRequest { EmailAddress = Form!.EmailAddress, Password = Form.Password },
+            ct
+        );
+
+        if (registration is ApiError registrationError)
+        {
+            _error = registrationError;
+            Form.Password = string.Empty;
+            return;
+        }
+
+        var login = await Api.Login(
+            new LoginRequest { EmailAddress = Form.EmailAddress, Password = Form.Password },
+            ct
+        );
+
+        if (login is LoginResponse response)
+        {
+            await HttpContext.StartSession(response.AccessToken);
+            Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl, "/events"));
+            return;
+        }
+
+        // The account exists by now, so there is only the login left to be tried again.
+        Navigation.NavigateTo("/login");
+    }
+}

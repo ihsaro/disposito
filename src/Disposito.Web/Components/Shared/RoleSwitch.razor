@@ -1,0 +1,23 @@
+@* Makes the user act with the other role it has, then opens a page with it. *@
+@if (HttpContext.User.OtherRole is { } role)
+{
+    <form method="post" action="/role">
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+        <button type="submit" name="role" value="@role" class="@Class">@ChildContent</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Class { get; set; }
+
+    [Parameter, EditorRequired]
+    public string? ReturnUrl { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}

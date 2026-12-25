@@ -1,0 +1,33 @@
+@if (Events.Any())
+{
+    <section class="event-section">
+        <h2>@Title</h2>
+        <ul class="event-list">
+            @foreach (var item in Events)
+            {
+                <li>
+                    <a class="event" href="@($"/events/{item.EventId}")">
+                        <span class="stamp">@item.Dates</span>
+                        <span class="event-name">
+                            @item.Name
+                            @if (!item.IsPublished)
+                            {
+                                <span class="badge">Draft</span>
+                            }
+                        </span>
+                        <span class="event-description fg-3">@item.Description</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IEnumerable<EventResponse> Events { get; set; }
+}

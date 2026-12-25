@@ -1,0 +1,51 @@
+@page "/events"
+@attribute [Authorize]
+@inject ApiClient Api
+
+<PageTitle>Events · Disposito</PageTitle>
+
+<div class="page-title">
+    <h1>Events</h1>
+    @if (HttpContext.User.IsAdmin)
+    {
+        <a class="btn-solid theme-inverse" href="/events/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New event</a>
+    }
+</div>
+
+<ErrorAlert Error="_error" />
+
+@if (_events is { Count: 0 })
+{
+    <EmptyState Icon="calendar4" Title="No events yet">
+        @(HttpContext.User.IsAdmin ? "Create the first one to start collecting photos." : "They'll show up here once they're ready.")
+    </EmptyState>
+}
+
+<EventSection Title="Happening now" Events="@Select(x => x.StartDate <= _today && x.LastDay >= _today)" />
+<EventSection Title="Coming up" Events="@Select(x => x.StartDate > _today)" />
+<EventSection Title="Past" Events="@Select(x => x.LastDay < _today).Reverse()" />
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Today);
+    private ApiError? _error;
+    private List<EventResponse>? _events;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        switch (await Api.ListEvents(HttpContext.RequestAborted))
+        {
+            case List<EventResponse> events:
+                _events = events;
+                break;
+            case ApiError error:
+                _error = error;
+                break;
+        }
+    }
+
+    private IEnumerable<EventResponse> Select(Func<EventResponse, bool> isIncluded) =>
+        _events?.Where(isIncluded) ?? [];
+}

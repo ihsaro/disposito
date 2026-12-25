@@ -1,40 +1,28 @@
-﻿@page "/Error"
-@using System.Diagnostics
+@page "/error/{Status:int}"
 
-<PageTitle>Error</PageTitle>
-
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
-
-@if (ShowRequestId)
+@switch ((HttpStatusCode)Status)
 {
-    <p>
-        <strong>Request ID:</strong> <code>@RequestId</code>
-    </p>
+    case HttpStatusCode.NotFound:
+        <NotFound />
+        break;
+    case HttpStatusCode.RequestEntityTooLarge:
+        <PageMessage Stamp="413" Title="Too much film at once">
+            Go back, then upload fewer or smaller files.
+        </PageMessage>
+        break;
+    case HttpStatusCode.BadRequest:
+        <PageMessage Stamp="400" Title="That didn't go through">
+            The page was open for too long, or the upload was too big. Go back, reload the page, then try again.
+        </PageMessage>
+        break;
+    default:
+        <PageMessage Stamp="@Status.ToString()" Title="Something went wrong">
+            It isn't your fault. Please try again in a moment.
+        </PageMessage>
+        break;
 }
 
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
-
-@code{
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
-    [PersistentState]
-    public string? RequestId { get; set; }
-
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    protected override void OnInitialized()
-    {
-        RequestId ??= Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
-    }
+@code {
+    [Parameter]
+    public int Status { get; set; }
 }

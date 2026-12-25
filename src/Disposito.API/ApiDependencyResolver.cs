@@ -1,10 +1,12 @@
 using System.Text;
+using Disposito.API.Authorization;
 using Disposito.API.Identity;
 using Disposito.API.Session;
 using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Session.Interfaces;
 using Disposito.Domain.Constants;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -46,6 +48,7 @@ public static class ApiDependencyResolver
                     };
                 }
             );
+        services.AddScoped<IClaimsTransformation, ActiveRoleTransformation>();
         services.AddAuthorization();
 
         services.AddHttpContextAccessor();

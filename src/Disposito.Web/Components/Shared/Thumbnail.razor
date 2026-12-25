@@ -1,0 +1,24 @@
+@if (!Item.IsViewable)
+{
+    <span class="thumbnail thumbnail-file">
+        <i class="bi bi-@(Item.IsVideo ? "film" : "image")" aria-hidden="true"></i>
+        <span>@Path.GetExtension(Item.FileName).TrimStart('.').ToUpperInvariant()</span>
+    </span>
+}
+else if (Item.IsVideo)
+{
+    @* Starts slightly after the beginning, for a frame to be shown before the video is played. *@
+    <video class="thumbnail" src="@Item.MediaUrl#t=0.1" preload="metadata" muted playsinline aria-label="@Label"></video>
+    <i class="bi bi-play-fill thumbnail-play" aria-hidden="true"></i>
+}
+else
+{
+    <img class="thumbnail" src="@Item.MediaUrl" alt="@Label" loading="lazy" decoding="async" />
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required ItemResponse Item { get; set; }
+
+    private string Label => $"{(Item.IsVideo ? "Video" : "Photo")} {Item.FileName}";
+}

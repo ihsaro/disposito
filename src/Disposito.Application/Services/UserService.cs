@@ -29,16 +29,19 @@ public class UserService(
         CancellationToken ct
     )
     {
+        // Admins are users too, so that they can also upload items.
+        string[] roles = [Roles.Admin, Roles.User];
+
         var result = await identityAgent.CreateUser(
             request.EmailAddress,
             request.Password,
-            Roles.Admin,
+            roles,
             ct
         );
 
         return result switch
         {
-            int userId => new UserResponse(request.EmailAddress, [Roles.Admin], userId),
+            int userId => new UserResponse(request.EmailAddress, roles, userId),
             Error error => error,
         };
     }
@@ -98,7 +101,7 @@ public class UserService(
 
     public async Task<Result<UserResponse>> MakeAdmin(int userId, CancellationToken ct)
     {
-        var result = await identityAgent.SetRole(userId, Roles.Admin, ct);
+        var result = await identityAgent.AddRole(userId, Roles.Admin, ct);
 
         return result switch
         {

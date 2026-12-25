@@ -1,0 +1,53 @@
+using System.Net;
+using Disposito.Contract.Constants;
+
+namespace Disposito.Web.Api;
+
+public static class ErrorMessages
+{
+    private static readonly Dictionary<string, string> Messages = new()
+    {
+        [Errors.AccountLockedOut] = "Too many attempts. Wait a few minutes, then try again.",
+        [Errors.CannotDeleteOwnAccount] = "You can't delete your own account.",
+        [Errors.EventNotFound] = "This event doesn't exist anymore.",
+        [Errors.InvalidCredentials] = "The email or password is incorrect.",
+        [Errors.InvalidEventDates] = "The event can't end before it starts.",
+        [Errors.InvalidEventName] = "Give the event a name.",
+        [Errors.InvalidItemType] = "Only photos and videos can be uploaded.",
+        [Errors.InvalidPerPersonItemLimit] = "The number of shots has to be at least 1.",
+        [Errors.ItemLimitExceeded] = "That's more than the shots you have left.",
+        [Errors.ItemNotFound] = "This photo doesn't exist anymore.",
+        [Errors.NoItemUploaded] = "Choose at least one photo or video.",
+        [Errors.UserNotFound] = "This account doesn't exist anymore.",
+    };
+
+    /// <summary>
+    /// Turns the messages of the API into sentences, keeping the ones that already are
+    /// </summary>
+    public static IReadOnlyList<string> Describe(IReadOnlyList<string> messages)
+    {
+        // The email is also the user name, so the same problem would be reported twice.
+        var isEmailReported = messages.Any(x => x.StartsWith("Email "));
+
+        return
+        [
+            .. messages
+                .Where(x => !isEmailReported || !x.StartsWith("Username "))
+                .Select(x => Messages.GetValueOrDefault(x, x)),
+        ];
+    }
+
+    /// <summary>
+    /// Message for the errors that come without any
+    /// </summary>
+    public static string Describe(HttpStatusCode status) =>
+        status switch
+        {
+            HttpStatusCode.Forbidden =>
+                "You're not allowed to do this. If your role just changed, log out and in again.",
+            HttpStatusCode.NotFound => "This doesn't exist anymore.",
+            HttpStatusCode.RequestEntityTooLarge =>
+                "That's too much for one upload. Try fewer or smaller files.",
+            _ => "Something went wrong. Please try again.",
+        };
+}

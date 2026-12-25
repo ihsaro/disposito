@@ -8,7 +8,7 @@ public interface ISessionAgent
     int UserId { get; }
 
     /// <summary>
-    /// Checks whether the user making the current request has a role
+    /// Checks whether the user making the current request has a role, and is not acting with another one
     /// </summary>
     /// <param name="role">Role to be checked</param>
     /// <returns>Boolean if the user has the role or not</returns>

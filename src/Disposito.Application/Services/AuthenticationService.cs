@@ -24,16 +24,18 @@ internal class AuthenticationService(IIdentityAgent identityAgent, ITokenAgent t
 
     public async Task<Result<UserResponse>> Register(RegisterRequest request, CancellationToken ct)
     {
+        string[] roles = [Roles.User];
+
         var result = await identityAgent.CreateUser(
             request.EmailAddress,
             request.Password,
-            Roles.User,
+            roles,
             ct
         );
 
         return result switch
         {
-            int userId => new UserResponse(request.EmailAddress, [Roles.User], userId),
+            int userId => new UserResponse(request.EmailAddress, roles, userId),
             Error error => error,
         };
     }

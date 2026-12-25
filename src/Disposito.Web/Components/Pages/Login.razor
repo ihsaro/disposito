@@ -1,0 +1,62 @@
+@page "/login"
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Log in · Disposito</PageTitle>
+
+<div class="narrow">
+    <h1>Log in</h1>
+    <ErrorAlert Error="_error" />
+
+    <EditForm Model="Form" FormName="login" OnValidSubmit="LogIn" class="vstack gap-6">
+        <DataAnnotationsValidator />
+        <div class="form-field">
+            <label class="form-label" for="email">Email</label>
+            <InputText id="email" class="form-control" type="email" autocomplete="username" required @bind-Value="Form!.EmailAddress" />
+            <ValidationMessage For="() => Form!.EmailAddress" />
+        </div>
+        <div class="form-field">
+            <label class="form-label" for="password">Password</label>
+            <InputText id="password" class="form-control" type="password" autocomplete="current-password" required @bind-Value="Form!.Password" />
+            <ValidationMessage For="() => Form!.Password" />
+        </div>
+        <button type="submit" class="btn-solid theme-inverse btn-lg">Log in</button>
+    </EditForm>
+
+    <p class="fg-3">New here? <a href="@Navigation.GetUriWithQueryParameters("/register", new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl })">Create an account</a></p>
+</div>
+
+@code {
+    private ApiError? _error;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private CredentialsForm? Form { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override void OnInitialized() => Form ??= new CredentialsForm();
+
+    private async Task LogIn()
+    {
+        var result = await Api.Login(
+            new LoginRequest { EmailAddress = Form!.EmailAddress, Password = Form.Password },
+            HttpContext.RequestAborted
+        );
+
+        switch (result)
+        {
+            case LoginResponse login:
+                await HttpContext.StartSession(login.AccessToken);
+                Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl, "/events"));
+                break;
+            case ApiError error:
+                _error = error;
+                Form.Password = string.Empty;
+                break;
+        }
+    }
+}

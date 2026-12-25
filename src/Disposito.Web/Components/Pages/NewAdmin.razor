@@ -1,0 +1,52 @@
+@page "/users/new-admin"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>New admin · Disposito</PageTitle>
+
+<div class="narrow">
+    <h1>New admin</h1>
+    <p class="fg-2">Admins can also switch to guest, to upload their own photos. For someone who already has an account, open it from <a href="/users">People</a> instead.</p>
+    <ErrorAlert Error="_error" />
+
+    <EditForm Model="Form" FormName="new-admin" OnValidSubmit="Create" class="vstack gap-6">
+        <DataAnnotationsValidator />
+        <NewCredentialsFields Form="Form!" />
+        <div class="d-flex align-items-center gap-4">
+            <button type="submit" class="btn-solid theme-inverse">Create admin</button>
+            <a class="btn-text" href="/users">Cancel</a>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    private ApiError? _error;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private CredentialsForm? Form { get; set; }
+
+    protected override void OnInitialized() => Form ??= new CredentialsForm();
+
+    private async Task Create()
+    {
+        var result = await Api.CreateAdmin(
+            new CreateAdminRequest { EmailAddress = Form!.EmailAddress, Password = Form.Password },
+            HttpContext.RequestAborted
+        );
+
+        switch (result)
+        {
+            case UserResponse:
+                Navigation.NavigateTo("/users");
+                break;
+            case ApiError error:
+                _error = error;
+                Form.Password = string.Empty;
+                break;
+        }
+    }
+}

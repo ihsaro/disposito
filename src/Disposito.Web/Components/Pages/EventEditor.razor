@@ -1,0 +1,132 @@
+@page "/events/new"
+@page "/events/{EventId:int}/edit"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+@if (Form is not null)
+{
+    <PageTitle>@_title · Disposito</PageTitle>
+
+    <div class="narrow narrow-lg">
+        <h1>@_title</h1>
+        <ErrorAlert Error="_error" />
+
+        <EditForm Model="Form" FormName="event" OnValidSubmit="Save" class="vstack gap-6">
+            <DataAnnotationsValidator />
+            <div class="form-field">
+                <label class="form-label" for="name">Name</label>
+                <InputText id="name" class="form-control" required @bind-Value="Form.Name" />
+                <ValidationMessage For="() => Form.Name" />
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="description">Description <span class="fg-3">(optional)</span></label>
+                <InputTextArea id="description" class="form-control" rows="3" @bind-Value="Form.Description" />
+            </div>
+            <div class="form-pair">
+                <div class="form-field">
+                    <label class="form-label" for="start">Starts on</label>
+                    <InputDate id="start" class="form-control" required @bind-Value="Form.StartDate" />
+                    <ValidationMessage For="() => Form.StartDate" />
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="end">Ends on <span class="fg-3">(optional)</span></label>
+                    <InputDate id="end" class="form-control" @bind-Value="Form.EndDate" />
+                    <ValidationMessage For="() => Form.EndDate" />
+                </div>
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="limit">Shots per person <span class="fg-3">(optional)</span></label>
+                <InputNumber id="limit" class="form-control" min="1" step="1" inputmode="numeric" aria-describedby="limit-help" @bind-Value="Form.PerPersonItemLimit" />
+                <div id="limit-help" class="form-text">A disposable camera has 24 or 36. Leave it empty for no limit.</div>
+                <ValidationMessage For="() => Form.PerPersonItemLimit" />
+            </div>
+            <div class="form-field">
+                <div class="switch theme-inverse">
+                    <InputCheckbox id="published" role="switch" switch aria-describedby="published-help" @bind-Value="Form.IsPublished" />
+                </div>
+                <div class="form-field-content">
+                    <label for="published">Published</label>
+                    <div id="published-help" class="form-text">Guests only see published events.</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-4">
+                <button type="submit" class="btn-solid theme-inverse">@(EventId is null ? "Create event" : "Save changes")</button>
+                <a class="btn-text" href="@_backUrl">Cancel</a>
+                @if (EventId is not null)
+                {
+                    <button type="button" class="btn-text theme-danger ms-auto" data-bs-toggle="dialog" data-bs-target="#delete-event">Delete</button>
+                }
+            </div>
+        </EditForm>
+    </div>
+
+    @if (EventId is not null)
+    {
+        <ConfirmDialog Id="delete-event" Title="Delete this event?" ConfirmText="Delete" IsDangerous OnConfirm="Delete">
+            <p>All of its photos and videos will be deleted with it. This can't be undone.</p>
+        </ConfirmDialog>
+    }
+}
+
+@code {
+    private ApiError? _error;
+
+    [Parameter]
+    public int? EventId { get; set; }
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "event")]
+    private EventForm? Form { get; set; }
+
+    private string _backUrl => EventId is null ? "/events" : $"/events/{EventId}";
+    private string _title => EventId is null ? "New event" : "Edit event";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Already holds what was typed when the form is being submitted.
+        if (Form is not null)
+            return;
+
+        if (EventId is not { } eventId)
+        {
+            Form = new EventForm { StartDate = DateOnly.FromDateTime(DateTime.Today) };
+            return;
+        }
+
+        if (await Api.GetEvent(eventId, HttpContext.RequestAborted) is EventResponse @event)
+            Form = EventForm.From(@event);
+        else
+            Navigation.NotFound();
+    }
+
+    private async Task Delete()
+    {
+        _error = await Api.DeleteEvent(EventId!.Value, HttpContext.RequestAborted);
+
+        if (_error is null)
+            Navigation.NavigateTo("/events");
+    }
+
+    private async Task Save()
+    {
+        var ct = HttpContext.RequestAborted;
+        var request = Form!.ToRequest();
+
+        var result = EventId is { } eventId
+            ? await Api.UpdateEvent(eventId, request, ct)
+            : await Api.CreateEvent(request, ct);
+
+        switch (result)
+        {
+            case EventResponse @event:
+                Navigation.NavigateTo($"/events/{@event.EventId}");
+                break;
+            case ApiError error:
+                _error = error;
+                break;
+        }
+    }
+}

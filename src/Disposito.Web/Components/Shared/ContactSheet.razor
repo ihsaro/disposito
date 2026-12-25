@@ -1,0 +1,26 @@
+@* Items laid out as the frames of a film, with room for an action under each. *@
+<ul class="contact-sheet">
+    @foreach (var (index, item) in Items.Index())
+    {
+        <li class="frame">
+            <a class="frame-picture" href="@($"/events/{item.EventId}/items/{item.ItemId}{(View is null ? "" : $"?view={View}")}")">
+                <Thumbnail Item="item" />
+            </a>
+            <div class="frame-caption">
+                <span class="stamp">@((index + 1).ToString("00"))</span>
+                @Caption?.Invoke(item)
+            </div>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ItemResponse> Items { get; set; }
+
+    [Parameter]
+    public string? View { get; set; }
+
+    [Parameter]
+    public RenderFragment<ItemResponse>? Caption { get; set; }
+}

@@ -1,4 +1,4 @@
--- Creates an admin from an existing account. Admin replaces any role the account has, and its password stays the same.
+-- Creates an admin from an existing account, which stays a user as well and keeps its password.
 -- Register the account through the API first, then run this from the root of the repository.
 --
 -- PowerShell:
@@ -30,13 +30,13 @@ BEGIN
         RAISE EXCEPTION 'No account has the email "%".', email;
     END IF;
 
-    DELETE FROM "AspNetUserRoles"
-    WHERE "UserId" = account_id;
-
+    -- Accounts are users from the start, but the ones made admins in the past lost that role. Adding
+    -- both gives it back to them, without changing anything for the others.
     INSERT INTO "AspNetUserRoles" ("UserId", "RoleId")
     SELECT account_id, "Id"
     FROM "AspNetRoles"
-    WHERE "NormalizedName" = 'ADMIN';
+    WHERE "NormalizedName" IN ('ADMIN', 'USER')
+    ON CONFLICT DO NOTHING;
 
     RAISE NOTICE '"%" is now an admin.', email;
 END

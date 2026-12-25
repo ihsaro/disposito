@@ -1,0 +1,39 @@
+{
+  "version": "3.0",
+  "defaultProvider": "jsdelivr",
+  "libraries": [
+    {
+      "library": "bootstrap@6.0.0-alpha.2",
+      "destination": "wwwroot/lib/bootstrap",
+      "files": [
+        "dist/css/bootstrap.min.css",
+        "dist/js/bootstrap.bundle.min.js"
+      ]
+    },
+    {
+      "library": "bootstrap-icons@1.13.2",
+      "destination": "wwwroot/lib/bootstrap-icons",
+      "files": [
+        "font/bootstrap-icons.min.css",
+        "font/fonts/bootstrap-icons.woff2"
+      ]
+    },
+    {
+      "library": "@fontsource-variable/geist@5.3.1",
+      "destination": "wwwroot/lib/geist",
+      "files": [
+        "LICENSE",
+        "files/geist-latin-ext-wght-normal.woff2",
+        "files/geist-latin-wght-normal.woff2"
+      ]
+    },
+    {
+      "library": "@fontsource-variable/geist-mono@5.3.1",
+      "destination": "wwwroot/lib/geist-mono",
+      "files": [
+        "LICENSE",
+        "files/geist-mono-latin-wght-normal.woff2"
+      ]
+    }
+  ]
+}

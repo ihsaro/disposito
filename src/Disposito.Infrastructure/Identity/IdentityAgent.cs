@@ -11,6 +11,19 @@ namespace Disposito.Infrastructure.Identity;
 public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int>> userManager)
     : IIdentityAgent
 {
+    public async Task<Result<UserAccount>> AddRole(int userId, string role, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+            return new Error(Errors.UserNotFound, ErrorType.NotFound);
+
+        if (!await userManager.IsInRoleAsync(user, role))
+            ThrowIfRolesNotAdded([role], await userManager.AddToRoleAsync(user, role));
+
+        return await GetUser(userId, ct);
+    }
+
     public async Task<Result<AuthenticatedUser>> Authenticate(
         string emailAddress,
         string password,
@@ -42,14 +55,14 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
     public async Task<Result<int>> CreateUser(
         string emailAddress,
         string password,
-        string role,
+        IReadOnlyList<string> roles,
         CancellationToken ct
     )
     {
         var user = new IdentityUser<int> { Email = emailAddress, UserName = emailAddress };
 
-        // UserManager saves after each call, so the user and its role are committed together
-        // to avoid leaving a user without a role behind.
+        // UserManager saves after each call, so the user and its roles are committed together
+        // to avoid leaving a user without any role behind.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
         var created = await userManager.CreateAsync(user, password);
@@ -57,7 +70,7 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
         if (!created.Succeeded)
             return new Error(created.Errors.Select(x => x.Description), ErrorType.BadRequest);
 
-        ThrowIfRoleNotSet(role, await userManager.AddToRoleAsync(user, role));
+        ThrowIfRolesNotAdded(roles, await userManager.AddToRolesAsync(user, roles));
 
         await transaction.CommitAsync(ct);
 
@@ -81,36 +94,11 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
     public async Task<IReadOnlyList<UserAccount>> ListUsers(CancellationToken ct) =>
         await ToUserAccounts(db.Users.OrderBy(x => x.Id)).ToListAsync(ct);
 
-    public async Task<Result<UserAccount>> SetRole(int userId, string role, CancellationToken ct)
-    {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-
-        if (user is null)
-            return new Error(Errors.UserNotFound, ErrorType.NotFound);
-
-        var roles = await userManager.GetRolesAsync(user);
-
-        // Committed together, to avoid leaving the user without a role.
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-
-        ThrowIfRoleNotSet(
-            role,
-            await userManager.RemoveFromRolesAsync(user, roles.Where(x => x != role))
-        );
-
-        if (!roles.Contains(role))
-            ThrowIfRoleNotSet(role, await userManager.AddToRoleAsync(user, role));
-
-        await transaction.CommitAsync(ct);
-
-        return new UserAccount(user.Email!, [role], user.Id);
-    }
-
-    private static void ThrowIfRoleNotSet(string role, IdentityResult result)
+    private static void ThrowIfRolesNotAdded(IEnumerable<string> roles, IdentityResult result)
     {
         if (!result.Succeeded)
             throw new InvalidOperationException(
-                $"Could not assign role '{role}': "
+                $"Could not add roles '{string.Join(", ", roles)}': "
                     + string.Join(" ", result.Errors.Select(x => x.Description))
             );
     }

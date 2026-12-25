@@ -1,0 +1,65 @@
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<section class="roll" aria-label="Upload">
+    @if (Event.PerPersonItemLimit is { } limit)
+    {
+        <div class="roll-counter">
+            <span class="roll-number">@_shotsLeft</span>
+            <span class="fg-3">of @limit @(limit == 1 ? "shot" : "shots") left</span>
+        </div>
+    }
+
+    @if (_shotsLeft == 0)
+    {
+        <p class="fg-2 mb-0">You've used up your film. Delete one of your photos to take another.</p>
+    }
+    else
+    {
+        <EditForm Model="this" FormName="upload" OnSubmit="Upload" enctype="multipart/form-data" class="roll-form">
+            <label class="dropzone">
+                <input type="file" name="Files" accept="image/*,video/*" multiple required data-max-bytes="@MaxBytes" data-max-files="@_shotsLeft" />
+                <i class="bi bi-camera" aria-hidden="true"></i>
+                <span class="fw-medium">Add photos and videos</span>
+                <span class="fg-3 fs-sm" data-upload-summary="@Hint">@Hint</span>
+            </label>
+            <button type="submit" class="btn-solid theme-inverse">Upload</button>
+        </EditForm>
+    }
+
+    <ErrorAlert Error="_error" />
+</section>
+
+@code {
+    // Slightly under what the servers accept for a whole request, which also holds more than the files.
+    private const int MaxBytes = 29_900_000;
+    private const string Hint = "Up to 29 MB at once";
+
+    private ApiError? _error;
+    private int? _shotsLeft;
+
+    [Parameter, EditorRequired]
+    public required EventResponse Event { get; set; }
+
+    [Parameter, EditorRequired]
+    public int ShotsTaken { get; set; }
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "upload")]
+    private IFormFileCollection? Files { get; set; }
+
+    protected override void OnParametersSet() =>
+        _shotsLeft = Event.PerPersonItemLimit is { } limit ? Math.Max(0, limit - ShotsTaken) : null;
+
+    private async Task Upload()
+    {
+        _error = Files is { Count: > 0 }
+            ? await Api.UploadItems(Event.EventId, Files, HttpContext.RequestAborted)
+            : new ApiError(ErrorMessages.Describe([Errors.NoItemUploaded]), HttpStatusCode.BadRequest);
+
+        if (_error is null)
+            Navigation.NavigateTo($"/events/{Event.EventId}?view={ItemView.Mine}");
+    }
+}

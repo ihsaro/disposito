@@ -5,6 +5,15 @@ namespace Disposito.Domain.Architecture.Identity.Interfaces;
 public interface IIdentityAgent
 {
     /// <summary>
+    /// Adds a role to the ones a user has, doing nothing if the user already has it
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="role">Role to be added</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>User along with every role of it, or a NotFound error if it does not exist</returns>
+    Task<Result<UserAccount>> AddRole(int userId, string role, CancellationToken ct);
+
+    /// <summary>
     /// Checks the credentials of a user
     /// </summary>
     /// <param name="emailAddress">Email address of the user</param>
@@ -18,17 +27,17 @@ public interface IIdentityAgent
     );
 
     /// <summary>
-    /// Creates a user and assigns it a role, both or neither being saved
+    /// Creates a user along with its roles, all or nothing being saved
     /// </summary>
     /// <param name="emailAddress">Email address, also used as the user name</param>
     /// <param name="password">Password of the user</param>
-    /// <param name="role">Role to be assigned to the user</param>
+    /// <param name="roles">Roles to be assigned to the user</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>Id of the created user, or a BadRequest error if the email or password is rejected</returns>
     Task<Result<int>> CreateUser(
         string emailAddress,
         string password,
-        string role,
+        IReadOnlyList<string> roles,
         CancellationToken ct
     );
 
@@ -53,13 +62,4 @@ public interface IIdentityAgent
     /// <param name="ct">Cancellation token</param>
     /// <returns>Users along with every role of theirs</returns>
     Task<IReadOnlyList<UserAccount>> ListUsers(CancellationToken ct);
-
-    /// <summary>
-    /// Makes a role the only one of a user, in place of any other it has
-    /// </summary>
-    /// <param name="userId">Id of the user</param>
-    /// <param name="role">Role to be assigned to the user</param>
-    /// <param name="ct">Cancellation token</param>
-    /// <returns>User along with its new role, or a NotFound error if it does not exist</returns>
-    Task<Result<UserAccount>> SetRole(int userId, string role, CancellationToken ct);
 }

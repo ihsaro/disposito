@@ -1,0 +1,179 @@
+@page "/events/{EventId:int}/items/{ItemId:int}"
+@attribute [Authorize]
+@layout ViewerLayout
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+@if (_item is not null)
+{
+    <PageTitle>@_item.FileName · Disposito</PageTitle>
+
+    <header class="viewer-bar">
+        <a class="btn-text btn-icon" href="@_backUrl" aria-label="Back to the event"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+        <h1 class="stamp">@((_index + 1).ToString("00")) / @_items.Count.ToString("00")</h1>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            @if (_isAdmin)
+            {
+                <form method="post" @formname="approval" @onsubmit="ToggleApproval" data-enhance>
+                    <AntiforgeryToken />
+                    @if (_item.IsApproved)
+                    {
+                        <button type="submit" class="btn-text"><i class="bi bi-eye-slash" aria-hidden="true"></i> Stop sharing</button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="btn-solid theme-inverse"><i class="bi bi-check-lg" aria-hidden="true"></i> Approve</button>
+                    }
+                </form>
+            }
+            <a class="btn-text btn-icon" href="@_item.DownloadUrl" aria-label="Download" data-enhance-nav="false"><i class="bi bi-download" aria-hidden="true"></i></a>
+            @if (_isAdmin || _isOwn)
+            {
+                <button type="button" class="btn-text btn-icon" data-bs-toggle="dialog" data-bs-target="#delete-item" aria-label="Delete"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+            }
+        </div>
+    </header>
+
+    <ErrorAlert Error="_error" />
+
+    <figure class="viewer-stage">
+        @if (!_item.IsViewable)
+        {
+            <EmptyState Icon="file-earmark-image" Title="Browsers can't show this file">Download it to see it on your device.</EmptyState>
+        }
+        else if (_item.IsVideo)
+        {
+            <video src="@_item.MediaUrl" controls playsinline></video>
+        }
+        else
+        {
+            <img src="@_item.MediaUrl" alt="@_item.FileName" />
+        }
+
+        @if (_index > 0)
+        {
+            <a class="viewer-step viewer-previous" href="@UrlOf(_items[_index - 1])" rel="prev" aria-label="Previous"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        }
+        @if (_index < _items.Count - 1)
+        {
+            <a class="viewer-step viewer-next" href="@UrlOf(_items[_index + 1])" rel="next" aria-label="Next"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        }
+    </figure>
+
+    <footer class="viewer-footer">
+        <span class="stamp">@_item.DateStamp</span>
+        @if (_uploader is not null)
+        {
+            <a class="fg-2 text-truncate" href="@($"/users/{_uploader.UserId}")">@_uploader.EmailAddress</a>
+        }
+        else if (_isOwn)
+        {
+            <span class="fg-2">Taken by you</span>
+        }
+        <span class="fg-3 ms-auto text-nowrap">@(_item.IsApproved ? "Shared" : "In review")</span>
+    </footer>
+
+    @if (_isAdmin || _isOwn)
+    {
+        <ConfirmDialog Id="delete-item" Title="@($"Delete this {_item.Kind}?")" ConfirmText="Delete" IsDangerous OnConfirm="Delete">
+            <p>It will be gone for everyone. This can't be undone.</p>
+        </ConfirmDialog>
+    }
+}
+
+@code {
+    private string _backUrl = string.Empty;
+    private ApiError? _error;
+    private int _index;
+    private bool _isAdmin;
+    private bool _isOwn;
+    private ItemResponse? _item;
+    private List<ItemResponse> _items = [];
+    private UserResponse? _uploader;
+    private string? _view;
+
+    [Parameter]
+    public int EventId { get; set; }
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [Parameter]
+    public int ItemId { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? View { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+
+        if (
+            await Api.ListEventItems(EventId, ct) is not List<ItemResponse> items
+            || items.Find(x => x.ItemId == ItemId) is not { } item
+        )
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var userId = HttpContext.User.UserId;
+
+        // Goes through the same items as the page it was opened from, unless it no longer is one of
+        // them, for example once approved.
+        _items = items.Select(View, userId);
+        _view = View;
+
+        if (!_items.Contains(item))
+        {
+            _items = items;
+            _view = null;
+        }
+
+        _backUrl = $"/events/{EventId}{(View is null ? "" : $"?view={View}")}";
+        _index = _items.IndexOf(item);
+        _isAdmin = HttpContext.User.IsAdmin;
+        _isOwn = item.UploadedBy == userId;
+        _item = item;
+
+        if (_isAdmin && await Api.GetUser(item.UploadedBy, ct) is UserResponse uploader)
+            _uploader = uploader;
+    }
+
+    private async Task Delete()
+    {
+        _error = await Api.DeleteItem(ItemId, HttpContext.RequestAborted);
+
+        if (_error is null)
+            LeaveItem();
+    }
+
+    private async Task ToggleApproval()
+    {
+        var ct = HttpContext.RequestAborted;
+        var isReview = !_item!.IsApproved && _view == ItemView.Review;
+
+        _error = _item.IsApproved
+            ? await Api.RevokeItemApproval(ItemId, ct)
+            : await Api.ApproveItem(ItemId, ct);
+
+        if (_error is not null)
+            return;
+
+        // Reviewing goes on with the next item, for them not to be opened one by one.
+        if (isReview)
+            LeaveItem();
+        else
+            Navigation.NavigateTo(UrlOf(_item));
+    }
+
+    private void LeaveItem()
+    {
+        var next = _index < _items.Count - 1 ? _items[_index + 1] : _items.ElementAtOrDefault(_index - 1);
+
+        Navigation.NavigateTo(next is null ? _backUrl : UrlOf(next));
+    }
+
+    private string UrlOf(ItemResponse item) =>
+        $"/events/{EventId}/items/{item.ItemId}{(_view is null ? "" : $"?view={_view}")}";
+}

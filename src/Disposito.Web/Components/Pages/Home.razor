@@ -1,7 +1,27 @@
-﻿@page "/"
+@page "/"
+@inject NavigationManager Navigation
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Disposito · A disposable camera for your event</PageTitle>
 
-<h1>Hello, world!</h1>
+<section class="hero">
+    <div>
+        <h1>One camera, shared by everyone.</h1>
+        <p class="hero-text fg-2">Your guests take the pictures. You develop the film, and share the best ones with all of them.</p>
+        <div class="d-flex align-items-center gap-4">
+            <a class="btn-solid theme-inverse btn-lg" href="/register">Join an event</a>
+            <a class="btn-text btn-lg" href="/login">Log in</a>
+        </div>
+    </div>
+    <CameraIllustration />
+</section>
 
-Welcome to your new app.
+@code {
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext.User.Identity is { IsAuthenticated: true })
+            Navigation.NavigateTo("/events");
+    }
+}

@@ -1,0 +1,54 @@
+@page "/users"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+
+<PageTitle>People · Disposito</PageTitle>
+
+<div class="page-title">
+    <h1>People</h1>
+    <a class="btn-solid theme-inverse" href="/users/new-admin"><i class="bi bi-plus-lg" aria-hidden="true"></i> New admin</a>
+</div>
+
+<ErrorAlert Error="_error" />
+
+<ul class="people">
+    @foreach (var user in _users.OrderByDescending(x => x.IsAdmin).ThenBy(x => x.EmailAddress))
+    {
+        <li>
+            <a class="person" href="@($"/users/{user.UserId}")">
+                <span class="avatar avatar-subtle" aria-hidden="true">@user.EmailAddress[..1].ToUpperInvariant()</span>
+                <span class="text-truncate">@user.EmailAddress</span>
+                @if (user.IsAdmin)
+                {
+                    <span class="badge">Admin</span>
+                }
+                @if (user.UserId == HttpContext.User.UserId)
+                {
+                    <span class="fg-3">You</span>
+                }
+                <i class="bi bi-arrow-right ms-auto" aria-hidden="true"></i>
+            </a>
+        </li>
+    }
+</ul>
+
+@code {
+    private ApiError? _error;
+    private List<UserResponse> _users = [];
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        switch (await Api.ListUsers(HttpContext.RequestAborted))
+        {
+            case List<UserResponse> users:
+                _users = users;
+                break;
+            case ApiError error:
+                _error = error;
+                break;
+        }
+    }
+}

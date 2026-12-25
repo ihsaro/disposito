@@ -1,0 +1,16 @@
+<div class="empty">
+    <i class="bi bi-@Icon" aria-hidden="true"></i>
+    <p class="fw-medium">@Title</p>
+    <p class="fg-3">@ChildContent</p>
+</div>
+
+@code {
+    [Parameter]
+    public string Icon { get; set; } = "camera";
+
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

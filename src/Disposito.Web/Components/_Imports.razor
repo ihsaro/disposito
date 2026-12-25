@@ -1,11 +1,18 @@
-﻿@using System.Net.Http
-@using System.Net.Http.Json
+@using Disposito.Contract.Authentication
+@using Disposito.Contract.Constants
+@using Disposito.Contract.Events
+@using Disposito.Contract.Items
+@using Disposito.Contract.Users
+@using Disposito.Web.Api
+@using Disposito.Web.Authentication
+@using Disposito.Web.Components.Layout
+@using Disposito.Web.Components.Shared
+@using Disposito.Web.Display
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.AspNetCore.Components.Web
-@using static Microsoft.AspNetCore.Components.Web.RenderMode
-@using Microsoft.AspNetCore.Components.Web.Virtualization
-@using Microsoft.JSInterop
-@using Disposito.Web
-@using Disposito.Web.Components
-@using Disposito.Web.Components.Layout
+@using System.ComponentModel.DataAnnotations
+@using System.Net

@@ -1,0 +1,16 @@
+@if (Error is { Messages.Count: > 0 })
+{
+    <div class="alert theme-danger" role="alert">
+        <div>
+            @foreach (var message in Error.Messages)
+            {
+                <p>@message</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public ApiError? Error { get; set; }
+}

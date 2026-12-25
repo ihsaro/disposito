@@ -1,0 +1,47 @@
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    @{
+        var email = context.User.Identity?.Name ?? string.Empty;
+    }
+
+    <div class="d-flex align-items-center gap-3 ms-auto">
+        @if (_isActingAsGuest)
+        {
+            <span class="badge">Guest</span>
+        }
+        <button type="button" class="avatar avatar-subtle account" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" aria-label="Account of @email">
+            @email[..1].ToUpperInvariant()
+        </button>
+        <div class="menu">
+            <div class="account-details">
+                <div class="text-truncate fw-medium">@email</div>
+                <div class="fg-3 fs-sm">@(context.User.IsAdmin ? "Admin" : "Guest")</div>
+            </div>
+            <hr class="menu-divider" />
+            <RoleSwitch Class="menu-item" ReturnUrl="@_switchReturnUrl">
+                <i class="bi bi-arrow-left-right" aria-hidden="true"></i> Switch to @(context.User.IsAdmin ? "guest" : "admin")
+            </RoleSwitch>
+            <form method="post" @formname="logout" @onsubmit="LogOut">
+                <AntiforgeryToken />
+                <button type="submit" class="menu-item"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log out</button>
+            </form>
+        </div>
+    </div>
+</AuthorizeView>
+
+@code {
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    private bool _isActingAsGuest => HttpContext.User is { IsAdmin: false, OtherRole: not null };
+
+    // Admins can open every page that guests can, but not the other way around.
+    private string _switchReturnUrl => HttpContext.User.IsAdmin ? "/events" : HttpContext.CurrentUrl;
+
+    private async Task LogOut()
+    {
+        await HttpContext.SignOutAsync();
+        Navigation.NavigateTo("/");
+    }
+}

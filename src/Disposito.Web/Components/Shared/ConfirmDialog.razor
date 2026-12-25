@@ -1,0 +1,38 @@
+@* Asks for a confirmation before submitting a form, once opened by a button targeting its id. *@
+<dialog class="dialog confirm" id="@Id" aria-labelledby="@($"{Id}-title")">
+    <div class="dialog-header">
+        <h2 class="dialog-title" id="@($"{Id}-title")">@Title</h2>
+    </div>
+    <div class="dialog-body fg-2">@ChildContent</div>
+    <form class="dialog-footer" method="post" @formname="@Id" @onsubmit="OnConfirm">
+        <AntiforgeryToken />
+        <button type="button" class="btn-text" data-bs-dismiss="dialog">Cancel</button>
+        <button type="submit" name="ConfirmValue" value="@ConfirmValue" class="btn-solid @(IsDangerous ? "theme-danger" : "theme-inverse")">@ConfirmText</button>
+    </form>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Id { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string ConfirmText { get; set; }
+
+    /// <summary>
+    /// Sent along with the confirmation as ConfirmValue
+    /// </summary>
+    [Parameter]
+    public int? ConfirmValue { get; set; }
+
+    [Parameter]
+    public bool IsDangerous { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnConfirm { get; set; }
+}

@@ -27,9 +27,13 @@ services:
       context: .
       dockerfile: src/Disposito.Web/Dockerfile
     environment:
+      Api__BaseUrl: http://api:8080
       ASPNETCORE_ENVIRONMENT: Development
     ports:
       - "127.0.0.1:5145:8080"
+    depends_on:
+      api:
+        condition: service_started
 
   database:
     image: postgres:18

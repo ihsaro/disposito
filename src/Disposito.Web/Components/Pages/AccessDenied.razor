@@ -1,0 +1,33 @@
+@page "/access-denied"
+@inject NavigationManager Navigation
+
+@if (HttpContext.User.OtherRole is null)
+{
+    <PageMessage Stamp="403" Title="This page is for admins">
+        If you just became one, log out and in again for it to take effect.
+    </PageMessage>
+}
+else
+{
+    <PageMessage Stamp="403" Title="This page is for admins">
+        <ChildContent>You're here as a guest right now. Switch to admin to open it.</ChildContent>
+        <Action>
+            <RoleSwitch Class="btn-solid theme-inverse" ReturnUrl="@ReturnUrl">Switch to admin</RoleSwitch>
+        </Action>
+    </PageMessage>
+}
+
+@code {
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // Switched to admin from the menu, so the page can now be opened.
+        if (HttpContext.User.IsAdmin)
+            Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl, "/events"));
+    }
+}
