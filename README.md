@@ -1,115 +1,128 @@
 # Disposito
 
-A disposable camera for events: guests upload their photos and videos, and admins approve the ones that everyone gets to see.
+Disposito is a digital disposable camera for events such as weddings, parties and festivals. Guests upload the photos and videos they take, and admins approve the ones that everyone gets to see.
 
-## Website
+- **Guests** sign up, then upload photos and videos to an event. They see their own uploads and everything that has been shared. An event can limit how many shots each person gets, just like a real disposable camera.
+- **Admins** create the events, decide which uploads are shared, and manage the accounts. They are guests too: they can switch to guest at any time to upload their own photos.
 
-`docker compose up -d --build` runs everything, with the website on <http://localhost:5145> and the API on <http://localhost:5037>. A new database also needs [its tables](#1-start-the-application).
+It runs as five containers:
 
-- **Rendering**: pages are only rendered on the server. `blazor.web.js` updates them in place while navigating, but nothing is interactive.
-- **API address**: the website reads it from `Api:BaseUrl` (`Api__BaseUrl` as an environment variable). Browsers never call the API themselves, so it only has to be reachable from the website.
-- **Roles**: admins are users too. They start out as admins when logging in, and switch to guest from the account menu, or with **Upload as a guest** on an event, to upload their own photos. The website tells the API which role is in use with the `X-Active-Role` header, and the API then ignores the other one. Without the header, every role of the account applies.
-- **Libraries**: Bootstrap, its icons and the fonts are part of the repository, in `src/Disposito.Web/wwwroot/lib`. To update one, change its version in `libman.json`, then run this from `src/Disposito.Web`:
+| Container | What it does |
+| --- | --- |
+| `web` | The website, made with Blazor |
+| `api` | The API behind it, made with ASP.NET Core |
+| `database` | PostgreSQL, for the accounts, the events and the details of each upload |
+| `migrations` | Creates the tables of the database or updates them, then stops |
+| `storage` | The uploaded photos and videos |
 
-  ```shell
-  dotnet tool restore
-  dotnet libman restore
-  ```
+## Running it locally
 
-## Creating an admin
+These steps are the same on Windows, macOS and Linux.
 
-Everyone who registers gets the `User` role. Admins have the `Admin` role on top of it, and only an admin can create other admins. To create the first one, register an account, then run [`scripts/create-admin.sql`](scripts/create-admin.sql).
+### What you need
 
-Run every command below from the root of the repository.
+- [Git](https://git-scm.com/downloads)
+- Docker:
+  - **Windows**: [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
+  - **macOS**: [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/)
+  - **Linux**: [Docker Engine](https://docs.docker.com/engine/install/) with its Compose plugin. To use it without `sudo`, follow its [post-installation steps](https://docs.docker.com/engine/install/linux-postinstall/).
 
-### 1. Start the application
+Everything is built inside Docker, so .NET doesn't have to be installed. Use PowerShell on Windows, and the terminal on macOS and Linux.
+
+### 1. Get the code
+
+```shell
+git clone https://github.com/ihsaro/disposito.git
+cd disposito
+```
+
+Run every other command on this page from this folder too.
+
+### 2. Start the application
+
+Make sure that Docker is running, then:
 
 ```shell
 docker compose up -d --build
 ```
 
-On a new database, create the tables too:
+The first time takes a few minutes, as Docker has to download everything. The tables of the database are created along the way.
 
-```shell
-dotnet tool restore
-dotnet ef database update --project src/Disposito.Infrastructure
-```
+### 3. Open it
 
-### 2. Register the account
+| What | Where |
+| --- | --- |
+| Website | <http://localhost:5145> |
+| API documentation | <http://localhost:5037/scalar> |
+| Database | `localhost:5432`, database `disposito`, user and password `postgres` |
 
-Sign up on <http://localhost:5145/register>.
+There is nothing to see yet. Next, [create an admin](#creating-an-admin), who can then create events or [add test data](#seeding-test-data).
+
+### Everyday commands
+
+| To | Run |
+| --- | --- |
+| Apply changes made to the code, including to the database | `docker compose up -d --build` |
+| Follow the logs | `docker compose logs -f` |
+| Find out why the API doesn't start | `docker compose logs migrations` |
+| Stop the application, keeping its data | `docker compose down` |
+| Stop it and **delete all accounts, events and uploads** | `docker compose down -v` |
+
+## Creating an admin
+
+Everyone who signs up is a guest. The first admin is made with a script, [`scripts/create-admin.sql`](scripts/create-admin.sql), from an account that already exists.
+
+1. Sign up on <http://localhost:5145/register>.
+
+2. Run the script, with the email of that account instead of `admin@example.com`.
+
+   Windows (PowerShell):
+
+   ```powershell
+   Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com
+   ```
+
+   macOS and Linux:
+
+   ```bash
+   docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com < scripts/create-admin.sql
+   ```
+
+   It worked if the output contains `"admin@example.com" is now an admin.` If no account has that email, the script fails and changes nothing.
+
+3. Log out and in again, as roles are only read when logging in.
+
+The account keeps its password, and can still be used as a guest.
 
 > [!IMPORTANT]
-> Only use an account you registered yourself. Emails are not verified, so if the email is already taken, someone else may know the password of that account.
+> Only use an account you signed up with yourself. Emails are not verified, so someone else may know the password of an account that already exists.
 
-### 3. Create the admin
+Admins can then create others on the website, without the script. On the **People** page, **New admin** creates a new account, and **Make admin** on the page of an existing account makes it an admin.
 
-PowerShell:
+## Seeding test data
 
-```powershell
-Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com
-```
+For development, [`scripts/seed-test-data.sql`](scripts/seed-test-data.sql) fills the database with:
 
-Bash:
-
-```bash
-docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com < scripts/create-admin.sql
-```
-
-For a database outside of Docker Compose, with `psql` installed:
-
-```shell
-psql "<connection string>" -v email=admin@example.com -f scripts/create-admin.sql
-```
-
-It worked if the output contains `"admin@example.com" is now an admin.` If no account has that email, the script fails and changes nothing.
-
-### 4. Log in again
-
-Roles are only read when logging in, so log out and in again if the account was already logged in.
-
-### Creating more admins
-
-Once logged in, an admin can create others from the People page, without the script:
-
-- **New admin** creates a new admin account from an email and a password.
-- **Make admin**, on the page of an existing account, makes it an admin.
-
-### Good to know
-
-- The account keeps its `User` role and its password.
-- Running the script again on the same account is harmless. It also gives the `User` role back to admins who lost it, as becoming an admin used to replace it.
-
-## Adding test data
-
-[`scripts/seed-test-data.sql`](scripts/seed-test-data.sql) fills the database with users and events to try the application with:
-
-- **9 users**, from `alice@example.com` to `ivan@example.com`, with the `User` role. They get the password that account 1 has at that moment.
-- **8 events**, spread over past, happening now and coming up. Some limit the shots per person, and one is a draft that only admins see. They have no photos.
+- **9 guests**, from `alice@example.com` to `ivan@example.com`. They get the password that account 1 has at that moment.
+- **8 events**, which are past, happening now or coming up. Some limit the shots per person, and one is a draft that only admins see. They have no photos yet.
 
 > [!WARNING]
-> Never run it on a database that real people use: whoever knows the password of account 1 can log in as any of these users.
+> Never run it on a database that real people use: whoever knows the password of account 1 can log in as any of these guests.
 
-It needs the account with the id 1, which is the first one registered on a new database. Follow [Creating an admin](#creating-an-admin) to get one, then run this from the root of the repository.
+It needs account 1, which is the first one that signed up on a new database. If you followed [Creating an admin](#creating-an-admin), that is your admin.
 
-PowerShell:
+Windows (PowerShell):
 
 ```powershell
 Get-Content scripts/seed-test-data.sql | docker compose exec -T database psql -U postgres -d disposito
 ```
 
-Bash:
+macOS and Linux:
 
 ```bash
 docker compose exec -T database psql -U postgres -d disposito < scripts/seed-test-data.sql
 ```
 
-For a database outside of Docker Compose, with `psql` installed:
-
-```shell
-psql "<connection string>" -f scripts/seed-test-data.sql
-```
-
 It worked if the output contains `9 test users created.` and `8 test events created.` If there is no account 1, the script fails and changes nothing.
 
-Running it again only adds what is missing, going by the emails of the users and the names of the events. Dates are counted from the day an event is created and never move afterwards, so to get fresh ones, delete the events and run the script again.
+Running it again only adds what is missing. The dates of the events are counted from the day they are created, so to get fresh ones, delete the events and run the script again.

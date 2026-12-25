@@ -1,6 +1,7 @@
 # Only what the images are built from is sent to Docker.
 *
 !Directory.Packages.props
+!dotnet-tools.json
 !src
 
 **/bin

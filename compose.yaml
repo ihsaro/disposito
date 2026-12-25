@@ -19,6 +19,8 @@ services:
     depends_on:
       database:
         condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
       storage:
         condition: service_started
 
@@ -51,6 +53,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # Creates the tables or updates them, then stops. The API only starts once this has succeeded.
+  migrations:
+    build:
+      context: .
+      dockerfile: src/Disposito.Infrastructure/Dockerfile
+    environment:
+      ConnectionStrings__Disposito: Host=database;Port=5432;Database=disposito;Username=postgres;Password=postgres
+    depends_on:
+      database:
+        condition: service_healthy
 
   # Holds the pictures and videos of the items in /items, a volume shared with the API.
   storage:
