@@ -79,3 +79,37 @@ Once logged in, an admin can create others from the People page, without the scr
 
 - The account keeps its `User` role and its password.
 - Running the script again on the same account is harmless. It also gives the `User` role back to admins who lost it, as becoming an admin used to replace it.
+
+## Adding test data
+
+[`scripts/seed-test-data.sql`](scripts/seed-test-data.sql) fills the database with users and events to try the application with:
+
+- **9 users**, from `alice@example.com` to `ivan@example.com`, with the `User` role. They get the password that account 1 has at that moment.
+- **8 events**, spread over past, happening now and coming up. Some limit the shots per person, and one is a draft that only admins see. They have no photos.
+
+> [!WARNING]
+> Never run it on a database that real people use: whoever knows the password of account 1 can log in as any of these users.
+
+It needs the account with the id 1, which is the first one registered on a new database. Follow [Creating an admin](#creating-an-admin) to get one, then run this from the root of the repository.
+
+PowerShell:
+
+```powershell
+Get-Content scripts/seed-test-data.sql | docker compose exec -T database psql -U postgres -d disposito
+```
+
+Bash:
+
+```bash
+docker compose exec -T database psql -U postgres -d disposito < scripts/seed-test-data.sql
+```
+
+For a database outside of Docker Compose, with `psql` installed:
+
+```shell
+psql "<connection string>" -f scripts/seed-test-data.sql
+```
+
+It worked if the output contains `9 test users created.` and `8 test events created.` If there is no account 1, the script fails and changes nothing.
+
+Running it again only adds what is missing, going by the emails of the users and the names of the events. Dates are counted from the day an event is created and never move afterwards, so to get fresh ones, delete the events and run the script again.

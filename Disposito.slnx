@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/Solution Items/scripts/">
     <File Path="scripts/create-admin.sql" />
+    <File Path="scripts/seed-test-data.sql" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Disposito.API/Disposito.API.csproj" />
