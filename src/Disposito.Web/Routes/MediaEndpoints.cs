@@ -1,4 +1,6 @@
 using Disposito.Web.Api;
+using Disposito.Web.Display;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 
@@ -26,28 +28,35 @@ public static class MediaEndpoints
         group.MapGet(
             "/{itemId:int}",
             ([FromRoute] int itemId, HttpContext context, [FromServices] ApiClient api) =>
-                Forward(itemId, "content", context, api)
+                ForwardItem(itemId, "content", context, api)
         );
         group.MapGet(
             "/{itemId:int}/download",
             ([FromRoute] int itemId, HttpContext context, [FromServices] ApiClient api) =>
-                Forward(itemId, "download", context, api)
+                ForwardItem(itemId, "download", context, api)
         );
+        group.MapPost("/download", DownloadItems);
+        group.MapGet("/download", LeaveDownload);
 
         return app;
     }
 
-    private static async Task Forward(int itemId, string action, HttpContext context, ApiClient api)
+    private static async Task DownloadItems(
+        [FromForm] string? itemIds,
+        HttpContext context,
+        [FromServices] ApiClient api
+    )
     {
-        var ct = context.RequestAborted;
-
-        using var response = await api.GetItemFile(
-            itemId,
-            action,
-            context.Request.Headers.Range,
-            ct
+        using var response = await api.GetItemArchive(
+            ItemIds.Read(itemIds),
+            context.RequestAborted
         );
 
+        await Forward(response, context);
+    }
+
+    private static async Task Forward(HttpResponseMessage response, HttpContext context)
+    {
         context.Response.StatusCode = (int)response.StatusCode;
 
         if (!response.IsSuccessStatusCode)
@@ -62,12 +71,38 @@ public static class MediaEndpoints
                 context.Response.Headers[name] = values.ToArray();
         }
 
-        // Files never change, but the next person using the browser may not be allowed to see them.
-        context.Response.Headers.CacheControl = "private, max-age=3600";
-        context.Response.Headers.Vary = HeaderNames.Cookie;
         // Uploads must never be mistaken for a page, which could act on behalf of whoever opens it.
         context.Response.Headers.XContentTypeOptions = "nosniff";
 
-        await response.Content.CopyToAsync(context.Response.Body, ct);
+        await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
     }
+
+    private static async Task ForwardItem(
+        int itemId,
+        string action,
+        HttpContext context,
+        ApiClient api
+    )
+    {
+        using var response = await api.GetItemFile(
+            itemId,
+            action,
+            context.Request.Headers.Range,
+            context.RequestAborted
+        );
+
+        if (response.IsSuccessStatusCode)
+        {
+            // Files never change, but the next person using the browser may not be allowed to see them.
+            context.Response.Headers.CacheControl = "private, max-age=3600";
+            context.Response.Headers.Vary = HeaderNames.Cookie;
+        }
+
+        await Forward(response, context);
+    }
+
+    // Only reached by logging in again after the session ended, once the selection is lost. Goes
+    // back to where the items can be selected.
+    private static RedirectHttpResult LeaveDownload([FromQuery] string? returnUrl) =>
+        TypedResults.LocalRedirect(LocalUrl.OrDefault(returnUrl, "/events"));
 }

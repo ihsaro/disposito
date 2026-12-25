@@ -458,26 +458,30 @@ main.container {
 
 /* ---------- Gallery ---------- */
 
-.gallery-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 2.5rem;
+.gallery-nav {
   margin-block: clamp(2rem, 5vw, 3rem) 1.25rem;
 }
 
-.contact-sheet {
+/* Clicking on its empty space checks it, but not on its texts. */
+.frame {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 42vw), 1fr));
-  gap: 1rem .75rem;
+  grid-template-columns: auto clamp(7rem, 34%, 14rem) minmax(0, 1fr);
+  align-items: start;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--bs-border-subtle);
+  cursor: pointer;
+}
+
+.frame-details > span,
+span.frame-uploader {
+  cursor: auto;
 }
 
 .frame-picture {
   position: relative;
   display: block;
   overflow: hidden;
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 3;
   background: var(--bs-bg-2);
   border-radius: var(--bs-radius-3);
   text-decoration: none;
@@ -522,26 +526,120 @@ main.container {
   color: #fff;
 }
 
-.frame-caption {
-  display: flex;
+.frame-select {
+  position: relative;
+  display: grid;
+  align-self: stretch;
   align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  min-height: 2rem;
-  padding-block-start: .25rem;
+  margin-inline-end: clamp(.75rem, 2vw, 1.25rem);
+  cursor: pointer;
 }
 
-.frame-caption > .stamp:first-child {
+/* Reaches the edges of the row, for it to be easy to touch without opening the picture instead. */
+.frame-select::after {
+  position: absolute;
+  inset: -1rem -.75rem;
+  content: '';
+}
+
+:is(.frame-select, .selection-all) .check {
+  --bs-check-checked-bg: var(--film);
+  --bs-check-checked-border-color: var(--film);
+  --bs-check-indeterminate-bg: var(--film);
+  --bs-check-indeterminate-border-color: var(--film);
+  --bs-theme-contrast: light-dark(#fff, #000);
+  margin: 0;
+  cursor: pointer;
+}
+
+:is(.frame-select, .selection-all) .check:not(:checked, :indeterminate) {
+  border-color: var(--bs-fg-4);
+}
+
+.frame:has([data-select]:checked) .frame-picture {
+  outline: 2px solid var(--film);
+  outline-offset: 2px;
+}
+
+.frame-body {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: .25rem;
+  min-width: 0;
+  padding-inline-start: clamp(.75rem, 3vw, 1.5rem);
+}
+
+.frame-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .625rem;
+}
+
+.frame-number,
+.frame-status {
   color: var(--bs-fg-3);
 }
 
 .frame-status {
-  color: var(--bs-fg-3);
   font-size: .8125rem;
+  white-space: nowrap;
 }
 
-.btn-approve {
-  padding: .25rem .625rem;
+.frame-uploader {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--bs-fg-2);
+  font-size: .8125rem;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.frame-uploader:hover {
+  text-decoration: underline;
+}
+
+.frame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  margin-block-start: .5rem;
+}
+
+/* Lines up its icon with the details, rather than the space around it. */
+.frame-actions > .btn-frame:first-child {
+  margin-inline-start: -.5rem;
+}
+
+.btn-frame {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--bs-fg-2);
+  font-size: .8125rem;
+  text-decoration: none;
+  transition: background-color .2s, color .2s;
+}
+
+.btn-frame .bi {
+  font-size: 1rem;
+}
+
+.btn-frame:hover {
+  background: var(--bs-bg-2);
+  color: var(--bs-fg-body);
+}
+
+.btn-approval {
+  padding: .25rem .75rem;
   background: var(--bs-bg-2);
   border: 0;
   border-radius: var(--bs-radius-pill);
@@ -551,13 +649,119 @@ main.container {
   transition: background-color .2s, color .2s;
 }
 
-.btn-approve:hover {
+.btn-approval:hover {
   background: var(--bs-fg-body);
   color: var(--bs-bg-body);
 }
 
-.btn-approve:focus-visible {
+.btn-approval:focus-visible,
+.btn-frame:focus-visible {
   outline: var(--bs-focus-ring);
+}
+
+.confirm-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.confirm-preview {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  overflow: hidden;
+  width: 6rem;
+  aspect-ratio: 1;
+  border-radius: var(--bs-radius-3);
+}
+
+.confirm-preview:has(:nth-child(2)) {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+
+.confirm-preview .thumbnail {
+  min-height: 0;
+  background: var(--bs-bg-2);
+}
+
+/* Reaches out by its padding on both sides, for its checkbox to line up with the ones of the items. */
+.selection-bar {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: max(.5rem, env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: 1.5rem -.75rem 0;
+  padding: .625rem calc(.75rem - 1px);
+  background: var(--bs-bg-1);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-radius-7);
+}
+
+/* Goes from one edge of the screen to the other once there is no space left around the page. */
+@media (width < 74rem) {
+  .selection-bar {
+    inset-block-start: env(safe-area-inset-top);
+    border-inline: 0;
+    border-radius: 0;
+    padding-inline: .75rem;
+  }
+}
+
+/* Keeps what the keyboard moves to from ending up behind the bar. */
+:root:has(.selection-bar) {
+  scroll-padding-block-start: 5rem;
+}
+
+.selection-bar + .contact-sheet > .frame:first-child {
+  border-block-start: 0;
+}
+
+.selection-all {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-size: var(--bs-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.selection-bar:not(:has([data-selection-all]:is(:checked, :indeterminate))) {
+  color: var(--bs-fg-3);
+}
+
+.selection-actions {
+  display: flex;
+  gap: .5rem;
+  margin-inline-start: auto;
+}
+
+/* All the same grey, as their colours would still stand out when only faded. */
+.selection-actions > :disabled {
+  background: var(--bs-bg-2);
+  border-color: transparent;
+  color: var(--bs-fg-3);
+}
+
+/* Phones only have room for the icons. */
+@media (width < 576px) {
+  :is(.frame-actions, .selection-actions) span {
+    display: none;
+  }
+}
+
+@media (width >= 576px) {
+  .frame-actions .btn-frame {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    width: auto;
+    padding-inline: .5rem;
+    border-radius: var(--bs-radius-pill);
+  }
 }
 
 /* ---------- Viewer ---------- */

@@ -15,11 +15,12 @@ public static class ItemsEndpoints
     {
         var group = app.MapGroup("items").WithTags("Items").RequireAuthorization();
 
-        group.MapPut("{itemId:int}/approval", ApproveItem).RequireAuthorization(Policies.AdminOnly);
-        group.MapDelete("{itemId:int}", DeleteItem);
+        group.MapPost("approve", ApproveItems).RequireAuthorization(Policies.AdminOnly);
+        group.MapPost("delete", DeleteItems);
         group.MapGet("{itemId:int}/download", DownloadItem).ProducesMedia();
+        group.MapPost("download", DownloadItems).ProducesMedia(MediaTypeNames.Application.Zip);
         group
-            .MapDelete("{itemId:int}/approval", RevokeItemApproval)
+            .MapPost("revoke-approval", RevokeItemApprovals)
             .RequireAuthorization(Policies.AdminOnly);
         group.MapGet("{itemId:int}/content", ViewItem).ProducesMedia();
 
@@ -27,35 +28,36 @@ public static class ItemsEndpoints
     }
 
     private static async Task<
-        Results<Ok<Result<ItemResponse>>, NotFound<Result<ItemResponse>>>
-    > ApproveItem(
-        [FromRoute] int itemId,
+        Results<Ok<Result<IEnumerable<ItemResponse>>>, NotFound<Result<IEnumerable<ItemResponse>>>>
+    > ApproveItems(
+        [FromBody] SelectedItemsRequest request,
         [FromServices] IItemService itemService,
         CancellationToken ct
     )
     {
-        var result = await itemService.ApproveItem(itemId, ct);
+        var result = await itemService.ApproveItems(request.ItemIds, ct);
 
         return result switch
         {
-            ItemResponse => TypedResults.Ok(result),
+            IEnumerable<ItemResponse> => TypedResults.Ok(result),
             Error => TypedResults.NotFound(result),
         };
     }
 
-    private static async Task<Results<Ok<Result>, NotFound<Result>>> DeleteItem(
-        [FromRoute] int itemId,
+    private static async Task<
+        Results<Ok<Result<IEnumerable<int>>>, NotFound<Result<IEnumerable<int>>>>
+    > DeleteItems(
+        [FromBody] SelectedItemsRequest request,
         [FromServices] IItemService itemService,
         CancellationToken ct
     )
     {
-        var result = await itemService.DeleteItem(itemId, ct);
+        var result = await itemService.DeleteItems(request.ItemIds, ct);
 
-        // HttpResults.Ok clashes with Result's Ok case, hence the discard.
         return result switch
         {
+            IEnumerable<int> => TypedResults.Ok(result),
             Error => TypedResults.NotFound(result),
-            _ => TypedResults.Ok(result),
         };
     }
 
@@ -80,19 +82,38 @@ public static class ItemsEndpoints
         };
     }
 
-    private static async Task<
-        Results<Ok<Result<ItemResponse>>, NotFound<Result<ItemResponse>>>
-    > RevokeItemApproval(
-        [FromRoute] int itemId,
+    private static async Task<Results<PushStreamHttpResult, NotFound<Error>>> DownloadItems(
+        [FromBody] SelectedItemsRequest request,
         [FromServices] IItemService itemService,
         CancellationToken ct
     )
     {
-        var result = await itemService.RevokeItemApproval(itemId, ct);
+        var result = await itemService.GetItemArchive(request.ItemIds, ct);
 
         return result switch
         {
-            ItemResponse => TypedResults.Ok(result),
+            ItemArchive archive => TypedResults.Stream(
+                stream => archive.WriteTo(stream, ct),
+                MediaTypeNames.Application.Zip,
+                archive.FileName
+            ),
+            Error error => TypedResults.NotFound(error),
+        };
+    }
+
+    private static async Task<
+        Results<Ok<Result<IEnumerable<ItemResponse>>>, NotFound<Result<IEnumerable<ItemResponse>>>>
+    > RevokeItemApprovals(
+        [FromBody] SelectedItemsRequest request,
+        [FromServices] IItemService itemService,
+        CancellationToken ct
+    )
+    {
+        var result = await itemService.RevokeItemApprovals(request.ItemIds, ct);
+
+        return result switch
+        {
+            IEnumerable<ItemResponse> => TypedResults.Ok(result),
             Error => TypedResults.NotFound(result),
         };
     }
@@ -119,6 +140,8 @@ public static class ItemsEndpoints
 
     // Files are missing from the API docs unless described. Content types with wildcards are not
     // supported there, hence the generic one instead of the picture or video type really sent.
-    private static RouteHandlerBuilder ProducesMedia(this RouteHandlerBuilder builder) =>
-        builder.Produces<Stream>(StatusCodes.Status200OK, MediaTypeNames.Application.Octet);
+    private static RouteHandlerBuilder ProducesMedia(
+        this RouteHandlerBuilder builder,
+        string contentType = MediaTypeNames.Application.Octet
+    ) => builder.Produces<Stream>(StatusCodes.Status200OK, contentType);
 }

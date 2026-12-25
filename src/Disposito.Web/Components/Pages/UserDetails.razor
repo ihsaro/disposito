@@ -25,21 +25,20 @@
     </header>
 
     <ErrorAlert Error="_error" />
+    <ItemActions ReturnUrl="@($"/users/{UserId}")" />
 
     @if (_items.Count == 0)
     {
         <EmptyState Title="No uploads">Photos and videos of this account show up here.</EmptyState>
     }
 
+    <SelectionBar Items="_items" />
+
     @foreach (var items in _items.GroupBy(x => x.EventId))
     {
         <section class="event-section">
             <h2><a href="@($"/events/{items.Key}")">@_events.GetValueOrDefault(items.Key, "Event")</a></h2>
-            <ContactSheet Items="[.. items]">
-                <Caption>
-                    <span class="frame-status">@(context.IsApproved ? "Shared" : "In review")</span>
-                </Caption>
-            </ContactSheet>
+            <ContactSheet Items="[.. items]" />
         </section>
     }
 

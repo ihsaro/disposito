@@ -16,6 +16,7 @@ public static class Errors
     public const string InvalidItemType = "InvalidItemType";
     public const string ItemLimitExceeded = "ItemLimitExceeded";
     public const string ItemNotFound = "ItemNotFound";
+    public const string NoItemSelected = "NoItemSelected";
     public const string NoItemUploaded = "NoItemUploaded";
 
     /* Session */

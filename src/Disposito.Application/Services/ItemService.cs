@@ -22,62 +22,68 @@ public class ItemService(
     IStorageAgent storage
 ) : IItemService
 {
-    public Task<Result<ItemResponse>> ApproveItem(int itemId, CancellationToken ct) =>
-        SetApproval(itemId, true, ct);
+    public Task<Result<IEnumerable<ItemResponse>>> ApproveItems(
+        IReadOnlyList<int> itemIds,
+        CancellationToken ct
+    ) => SetApprovals(itemIds, true, ct);
 
-    public async Task<Result> DeleteItem(int itemId, CancellationToken ct)
+    public async Task<Result<IEnumerable<int>>> DeleteItems(
+        IReadOnlyList<int> itemIds,
+        CancellationToken ct
+    )
     {
         var isAdmin = IsAdmin();
         var userId = session.UserId;
 
-        var item = await itemRepository.GetAsync(
+        var result = await itemRepository.ListAsync(
             new Specification<Item>
             {
-                Criteria = x => x.Id == itemId && (isAdmin || x.CreatedBy == userId),
+                Criteria = x => itemIds.Contains(x.Id) && (isAdmin || x.CreatedBy == userId),
             },
             ct
         );
+        var items = result.ToList();
 
-        if (item is null)
+        if (items.Count == 0)
             return new Error(Errors.ItemNotFound, ErrorType.NotFound);
 
-        // The file goes first, so that a failure leaves the reference behind and the deletion can be
+        // The files go first, so that a failure leaves the references behind and the deletion can be
         // tried again. For the same reason, it can no longer be cancelled from here.
-        storage.Delete(item.FileReference);
+        foreach (var item in items)
+            storage.Delete(item.FileReference);
 
-        itemRepository.Delete(item);
+        itemRepository.Delete(items);
         await db.CommitAsync(CancellationToken.None);
 
-        return new Ok();
+        return items.Select(x => x.Id).Order().ToList();
+    }
+
+    public async Task<Result<ItemArchive>> GetItemArchive(
+        IReadOnlyList<int> itemIds,
+        CancellationToken ct
+    )
+    {
+        var items = await GetVisibleItems(itemIds, ct);
+
+        if (items.Count == 0)
+            return new Error(Errors.ItemNotFound, ErrorType.NotFound);
+
+        // Named after the event, unless the items come from several ones.
+        var name = items.Select(x => x.Event.Name).Distinct().ToList() is [var eventName]
+            ? eventName
+            : "Disposito";
+
+        return new ItemArchive($"{name}.zip", items.Select(OpenItem).OfType<ItemContent>());
     }
 
     public async Task<Result<ItemContent>> GetItemContent(int itemId, CancellationToken ct)
     {
-        var isAdmin = IsAdmin();
-        var userId = session.UserId;
+        var items = await GetVisibleItems([itemId], ct);
 
-        // Same items as the ones listed, hence users not seeing any while the event is unpublished.
-        var item = await itemRepository.GetAsync(
-            new Specification<Item>
-            {
-                Criteria = x =>
-                    x.Id == itemId
-                    && (
-                        isAdmin || (x.Event.IsPublished && (x.IsApproved || x.CreatedBy == userId))
-                    ),
-            },
-            ct
-        );
-
-        // The file is already gone if deleting the item failed halfway.
-        if (item is null || storage.Open(item.FileReference) is not { } content)
+        if (items.Select(OpenItem).SingleOrDefault() is not { } content)
             return new Error(Errors.ItemNotFound, ErrorType.NotFound);
 
-        // The name comes from the user who uploaded the file, so it is given the extension of what
-        // the file really is. Otherwise, a picture could be downloaded as a web page or a script.
-        var fileName = Path.ChangeExtension(item.FileName, Path.GetExtension(item.FileReference));
-
-        return new ItemContent(content, item.ContentType, fileName);
+        return content;
     }
 
     public async Task<Result<IEnumerable<ItemResponse>>> ListItems(
@@ -104,8 +110,10 @@ public class ItemService(
         return items.OrderBy(x => x.Id).Select(x => x.ToItemResponse()).ToList();
     }
 
-    public Task<Result<ItemResponse>> RevokeItemApproval(int itemId, CancellationToken ct) =>
-        SetApproval(itemId, false, ct);
+    public Task<Result<IEnumerable<ItemResponse>>> RevokeItemApprovals(
+        IReadOnlyList<int> itemIds,
+        CancellationToken ct
+    ) => SetApprovals(itemIds, false, ct);
 
     public async Task<Result<IEnumerable<ItemResponse>>> UploadItems(
         int eventId,
@@ -202,24 +210,64 @@ public class ItemService(
         );
     }
 
+    // Same items as the ones listed, hence users not seeing any while the event is unpublished.
+    private async Task<List<Item>> GetVisibleItems(IReadOnlyList<int> itemIds, CancellationToken ct)
+    {
+        var isAdmin = IsAdmin();
+        var userId = session.UserId;
+
+        var items = await itemRepository.ListAsync(
+            new Specification<Item>
+            {
+                Criteria = x =>
+                    itemIds.Contains(x.Id)
+                    && (
+                        isAdmin || (x.Event.IsPublished && (x.IsApproved || x.CreatedBy == userId))
+                    ),
+                Includes = [x => x.Event],
+            },
+            ct
+        );
+
+        return items.OrderBy(x => x.Id).ToList();
+    }
+
     private bool IsAdmin() => session.IsInRole(Roles.Admin);
 
-    private async Task<Result<ItemResponse>> SetApproval(
-        int itemId,
+    private ItemContent? OpenItem(Item item)
+    {
+        // The file is already gone if deleting the item failed halfway.
+        if (storage.Open(item.FileReference) is not { } content)
+            return null;
+
+        // The name comes from the user who uploaded the file, so it is given the extension of what
+        // the file really is. Otherwise, a picture could be downloaded as a web page or a script.
+        var fileName = Path.ChangeExtension(item.FileName, Path.GetExtension(item.FileReference));
+
+        return new ItemContent(content, item.ContentType, fileName);
+    }
+
+    private async Task<Result<IEnumerable<ItemResponse>>> SetApprovals(
+        IReadOnlyList<int> itemIds,
         bool isApproved,
         CancellationToken ct
     )
     {
-        var item = await itemRepository.GetByIdAsync(itemId, ct);
+        var result = await itemRepository.ListAsync(
+            new Specification<Item> { Criteria = x => itemIds.Contains(x.Id) },
+            ct
+        );
+        var items = result.OrderBy(x => x.Id).ToList();
 
-        if (item is null)
+        if (items.Count == 0)
             return new Error(Errors.ItemNotFound, ErrorType.NotFound);
 
-        item.IsApproved = isApproved;
+        foreach (var item in items)
+            item.IsApproved = isApproved;
 
-        itemRepository.Update(item);
+        itemRepository.Update(items);
         await db.CommitAsync(ct);
 
-        return item.ToItemResponse();
+        return items.Select(x => x.ToItemResponse()).ToList();
     }
 }

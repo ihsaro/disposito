@@ -54,11 +54,30 @@ public class ApiClient(HttpClient http)
     }
 
     /* Items */
-    public Task<ApiError?> ApproveItem(int itemId, CancellationToken ct) =>
-        Send(HttpMethod.Put, $"items/{itemId}/approval", ct);
+    public Task<ApiError?> ApproveItems(IReadOnlyList<int> itemIds, CancellationToken ct) =>
+        SendItems("items/approve", itemIds, ct);
 
-    public Task<ApiError?> DeleteItem(int itemId, CancellationToken ct) =>
-        Send(HttpMethod.Delete, $"items/{itemId}", ct);
+    public Task<ApiError?> DeleteItems(IReadOnlyList<int> itemIds, CancellationToken ct) =>
+        SendItems("items/delete", itemIds, ct);
+
+    /// <summary>
+    /// Requests the files of several items as a zip file, leaving its content to be read from the
+    /// response
+    /// </summary>
+    /// <returns>Response of the API, to be disposed of by the caller</returns>
+    public async Task<HttpResponseMessage> GetItemArchive(
+        IReadOnlyList<int> itemIds,
+        CancellationToken ct
+    )
+    {
+        using var request = CreateRequest(
+            HttpMethod.Post,
+            "items/download",
+            new SelectedItemsRequest { ItemIds = itemIds }
+        );
+
+        return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+    }
 
     /// <summary>
     /// Requests the file of an item, leaving its content to be read from the response
@@ -83,8 +102,8 @@ public class ApiClient(HttpClient http)
         return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
-    public Task<ApiError?> RevokeItemApproval(int itemId, CancellationToken ct) =>
-        Send(HttpMethod.Delete, $"items/{itemId}/approval", ct);
+    public Task<ApiError?> RevokeItemApprovals(IReadOnlyList<int> itemIds, CancellationToken ct) =>
+        SendItems("items/revoke-approval", itemIds, ct);
 
     /* Users */
     public Task<ApiResult<UserResponse>> CreateAdmin(
@@ -151,6 +170,12 @@ public class ApiClient(HttpClient http)
 
         return response.IsSuccessStatusCode ? null : await ReadError(response, ct);
     }
+
+    private Task<ApiError?> SendItems(
+        string path,
+        IReadOnlyList<int> itemIds,
+        CancellationToken ct
+    ) => Send(HttpMethod.Post, path, ct, new SelectedItemsRequest { ItemIds = itemIds });
 
     private static HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body) =>
         new(method, path)

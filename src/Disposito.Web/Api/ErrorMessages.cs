@@ -16,7 +16,8 @@ public static class ErrorMessages
         [Errors.InvalidItemType] = "Only photos and videos can be uploaded.",
         [Errors.InvalidPerPersonItemLimit] = "The number of shots has to be at least 1.",
         [Errors.ItemLimitExceeded] = "That's more than the shots you have left.",
-        [Errors.ItemNotFound] = "This photo doesn't exist anymore.",
+        [Errors.ItemNotFound] = "Already deleted, so there was nothing left to change.",
+        [Errors.NoItemSelected] = "Select at least one photo or video.",
         [Errors.NoItemUploaded] = "Choose at least one photo or video.",
         [Errors.UserNotFound] = "This account doesn't exist anymore.",
     };

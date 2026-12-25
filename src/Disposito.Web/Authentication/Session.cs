@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Disposito.Contract.Items;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -84,6 +85,11 @@ public static class Session
             int.TryParse(user.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)
                 ? userId
                 : throw new InvalidOperationException("The user is not logged in.");
+
+        /// <summary>
+        /// Whether the API lets the user delete an item, and not only view and download it
+        /// </summary>
+        public bool CanDelete(ItemResponse item) => user.IsAdmin || item.UploadedBy == user.UserId;
     }
 
     private static ClaimsPrincipal CreateUser(IEnumerable<Claim> claims, string activeRole) =>

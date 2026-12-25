@@ -1,26 +1,75 @@
-@* Items laid out as the frames of a film, with room for an action under each. *@
+@* Items listed one below the other as the frames of a film, each with its details and actions next to it. The actions need ItemActions on the page, and the checkboxes a SelectionBar before it. *@
 <ul class="contact-sheet">
     @foreach (var (index, item) in Items.Index())
     {
+        var canDelete = HttpContext.User.CanDelete(item);
+
         <li class="frame">
+            <label class="frame-select">
+                <input type="checkbox" class="check" value="@item.ItemId" autocomplete="off" aria-label="Select @item.FileName" data-select data-approved="@item.IsApproved" data-deletable="@canDelete" />
+            </label>
             <a class="frame-picture" href="@($"/events/{item.EventId}/items/{item.ItemId}{(View is null ? "" : $"?view={View}")}")">
                 <Thumbnail Item="item" />
             </a>
-            <div class="frame-caption">
-                <span class="stamp">@((index + 1).ToString("00"))</span>
-                @Caption?.Invoke(item)
+            <div class="frame-body">
+                <div class="frame-details">
+                    <span class="stamp frame-number">@((index + 1).ToString("00"))</span>
+                    <span class="stamp">@item.DateStamp</span>
+                    <span class="frame-status">@(item.IsApproved ? "Shared" : "In review")</span>
+                </div>
+                @if (Uploaders?.GetValueOrDefault(item.UploadedBy) is { } uploader)
+                {
+                    <a class="frame-uploader" href="@($"/users/{item.UploadedBy}")" title="@uploader">@uploader</a>
+                }
+                else if (item.UploadedBy == _userId)
+                {
+                    <span class="frame-uploader">Taken by you</span>
+                }
+                <div class="frame-actions">
+                    @if (_isAdmin)
+                    {
+                        @if (item.IsApproved)
+                        {
+                            <button type="submit" class="btn-approval" form="@ItemActions.ApprovalForm" name="@nameof(ItemActions.RevokedItemIds)" value="@item.ItemId" aria-label="Stop sharing @item.FileName">Stop sharing</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn-approval" form="@ItemActions.ApprovalForm" name="@nameof(ItemActions.ApprovedItemIds)" value="@item.ItemId" aria-label="Approve @item.FileName"><i class="bi bi-check-lg" aria-hidden="true"></i> Approve</button>
+                        }
+                    }
+                    <a class="btn-frame" href="@item.DownloadUrl" aria-label="Download @item.FileName" title="Download" data-enhance-nav="false"><i class="bi bi-download" aria-hidden="true"></i><span>Download</span></a>
+                    @if (canDelete)
+                    {
+                        <button type="button" class="btn-frame" data-bs-toggle="dialog" data-bs-target="@($"#{ItemActions.DeleteDialog}")" data-confirm-value="@item.ItemId" aria-label="Delete @item.FileName" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span>Delete</span></button>
+                    }
+                </div>
             </div>
         </li>
     }
 </ul>
 
 @code {
+    private bool _isAdmin;
+    private int _userId;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
     [Parameter, EditorRequired]
     public required IReadOnlyList<ItemResponse> Items { get; set; }
+
+    /// <summary>
+    /// Emails of the users by id, for each item to tell who uploaded it
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<int, string>? Uploaders { get; set; }
 
     [Parameter]
     public string? View { get; set; }
 
-    [Parameter]
-    public RenderFragment<ItemResponse>? Caption { get; set; }
+    protected override void OnInitialized()
+    {
+        _isAdmin = HttpContext.User.IsAdmin;
+        _userId = HttpContext.User.UserId;
+    }
 }

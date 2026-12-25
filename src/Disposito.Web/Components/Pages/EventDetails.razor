@@ -38,69 +38,39 @@
         }
     </header>
 
-    <ErrorAlert Error="_error" />
+    <ItemActions ReturnUrl="@($"/events/{EventId}?view={_view}")" />
 
     @if (!_isAdmin)
     {
         <UploadForm Event="_event" ShotsTaken="_items.Count(x => x.UploadedBy == _userId)" />
     }
 
-    <div class="gallery-bar">
-        <nav class="nav nav-underline" aria-label="Photos">
-            @foreach (var (view, title) in _views)
-            {
-                <a class="nav-link @(view == _view ? "active" : null)" aria-current="@(view == _view ? "page" : null)" href="@($"/events/{EventId}?view={view}")">
-                    @title <span class="count">@_items.Select(view, _userId).Count</span>
-                </a>
-            }
-        </nav>
-        @if (_view == ItemView.Review && _shownItems.Count > 1)
+    <nav class="nav nav-underline gallery-nav" aria-label="Photos">
+        @foreach (var (view, title) in _views)
         {
-            <button type="button" class="btn-subtle btn-sm" data-bs-toggle="dialog" data-bs-target="#approve-all">Approve all</button>
+            <a class="nav-link @(view == _view ? "active" : null)" aria-current="@(view == _view ? "page" : null)" href="@($"/events/{EventId}?view={view}")">
+                @title <span class="count">@_items.Select(view, _userId).Count</span>
+            </a>
         }
-    </div>
+    </nav>
 
     @if (_shownItems.Count == 0)
     {
         <EmptyState Title="@_emptyTitle">@_emptyText</EmptyState>
     }
-    else if (_view == ItemView.Review)
-    {
-        <form method="post" @formname="approve" @onsubmit="Approve" data-enhance>
-            <AntiforgeryToken />
-            <ContactSheet Items="_shownItems" View="@_view">
-                <Caption>
-                    <button type="submit" class="btn-approve" name="ItemId" value="@context.ItemId" aria-label="Approve @context.FileName"><i class="bi bi-check-lg" aria-hidden="true"></i> Approve</button>
-                </Caption>
-            </ContactSheet>
-        </form>
-        <ConfirmDialog Id="approve-all" Title="Approve all photos?" ConfirmText="@($"Approve {_shownItems.Count}")" ConfirmValue="_shownItems.Max(x => x.ItemId)" OnConfirm="ApproveAll">
-            <p>Everyone will be able to see the @_shownItems.Count photos and videos waiting for a review.</p>
-        </ConfirmDialog>
-    }
     else
     {
-        <ContactSheet Items="_shownItems" View="@_view">
-            <Caption>
-                @if (_view == ItemView.Mine)
-                {
-                    <span class="frame-status">@(context.IsApproved ? "Shared" : "In review")</span>
-                }
-                else
-                {
-                    <span class="stamp">@context.DateStamp</span>
-                }
-            </Caption>
-        </ContactSheet>
+        <SelectionBar Items="_shownItems" />
+        <ContactSheet Items="_shownItems" Uploaders="_uploaders" View="@_view" />
     }
 }
 
 @code {
-    private ApiError? _error;
     private EventResponse? _event;
     private bool _isAdmin;
     private List<ItemResponse> _items = [];
     private List<ItemResponse> _shownItems = [];
+    private Dictionary<int, string>? _uploaders;
     private int _userId;
     private string _view = ItemView.Gallery;
     private (string View, string Title)[] _views = [];
@@ -110,12 +80,6 @@
 
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
-
-    [SupplyParameterFromForm(FormName = "approve")]
-    private int ItemId { get; set; }
-
-    [SupplyParameterFromForm(FormName = "approve-all", Name = nameof(ConfirmDialog.ConfirmValue))]
-    private int LastItemId { get; set; }
 
     [SupplyParameterFromQuery]
     private string? View { get; set; }
@@ -163,31 +127,9 @@
             ?? _views.FirstOrDefault(x => _items.Select(x.View, _userId).Count > 0).View
             ?? ItemView.Gallery;
         _shownItems = _items.Select(_view, _userId);
+
+        // Only admins get to know who uploaded what.
+        if (_isAdmin && _shownItems.Count > 0 && await Api.ListUsers(ct) is List<UserResponse> users)
+            _uploaders = users.ToDictionary(x => x.UserId, x => x.EmailAddress);
     }
-
-    private async Task Approve()
-    {
-        _error = await Api.ApproveItem(ItemId, HttpContext.RequestAborted);
-
-        if (_error is null)
-            ReturnToReview();
-    }
-
-    private async Task ApproveAll()
-    {
-        // Leaves the items that were uploaded since the page was opened, as nobody has seen them yet.
-        foreach (var item in _shownItems.Where(x => x.ItemId <= LastItemId))
-        {
-            _error = await Api.ApproveItem(item.ItemId, HttpContext.RequestAborted);
-
-            // Someone else may have deleted it in the meantime, which is no reason to leave the others.
-            if (_error is not null and not { Status: HttpStatusCode.NotFound })
-                return;
-        }
-
-        ReturnToReview();
-    }
-
-    private void ReturnToReview() =>
-        Navigation.NavigateTo($"/events/{EventId}?view={ItemView.Review}");
 }

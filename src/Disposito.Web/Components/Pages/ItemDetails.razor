@@ -142,7 +142,7 @@
 
     private async Task Delete()
     {
-        _error = await Api.DeleteItem(ItemId, HttpContext.RequestAborted);
+        _error = await Api.DeleteItems([ItemId], HttpContext.RequestAborted);
 
         if (_error is null)
             LeaveItem();
@@ -154,8 +154,8 @@
         var isReview = !_item!.IsApproved && _view == ItemView.Review;
 
         _error = _item.IsApproved
-            ? await Api.RevokeItemApproval(ItemId, ct)
-            : await Api.ApproveItem(ItemId, ct);
+            ? await Api.RevokeItemApprovals([ItemId], ct)
+            : await Api.ApproveItems([ItemId], ct);
 
         if (_error is not null)
             return;

@@ -1,0 +1,40 @@
+@* Checks all the items of every ContactSheet below it, and holds the actions for the checked ones. It stays in sight while scrolling, and selection.js greys it out as long as nothing is checked. Needs ItemActions on the page. *@
+@if (Items.Count > 0)
+{
+    <div class="selection-bar" role="region" aria-label="Selected items" data-selection>
+        <label class="selection-all">
+            <input type="checkbox" class="check" autocomplete="off" aria-label="Select all" data-selection-all />
+            <span aria-live="polite" data-selection-count>Select all</span>
+        </label>
+        <div class="selection-actions">
+            @if (_isAdmin && Items.Any(x => !x.IsApproved))
+            {
+                <button type="submit" class="btn-solid theme-inverse btn-sm" form="@ItemActions.ApprovalForm" name="@nameof(ItemActions.ApprovedItemIds)" data-selection-approve disabled><i class="bi bi-check-lg" aria-hidden="true"></i> Approve</button>
+            }
+            @if (_isAdmin && Items.Any(x => x.IsApproved))
+            {
+                <button type="submit" class="btn-subtle btn-sm" form="@ItemActions.ApprovalForm" name="@nameof(ItemActions.RevokedItemIds)" data-selection-revoke disabled>Stop sharing</button>
+            }
+            <button type="submit" class="btn-subtle btn-sm" form="@ItemActions.DownloadForm" name="itemIds" aria-label="Download" title="Download" data-selection-download disabled><i class="bi bi-download" aria-hidden="true"></i><span>Download</span></button>
+            @if (Items.Any(HttpContext.User.CanDelete))
+            {
+                <button type="button" class="btn-subtle theme-danger btn-sm" data-bs-toggle="dialog" data-bs-target="@($"#{ItemActions.DeleteDialog}")" data-confirm-value aria-label="Delete" title="Delete" data-selection-delete disabled><i class="bi bi-trash3" aria-hidden="true"></i><span>Delete</span></button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isAdmin;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    /// <summary>
+    /// Every item on the page
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ItemResponse> Items { get; set; }
+
+    protected override void OnInitialized() => _isAdmin = HttpContext.User.IsAdmin;
+}

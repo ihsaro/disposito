@@ -1,0 +1,70 @@
+@* Carries out the actions of every ContactSheet on the page, and of the SelectionBar. It has to be there even without any item to show, as the one being acted on may just have been the last. *@
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<ErrorAlert Error="_error" />
+
+<form id="@ApprovalForm" method="post" @formname="@ApprovalForm" @onsubmit="ChangeApproval" data-enhance>
+    <AntiforgeryToken />
+</form>
+
+@* Not enhanced, for the browser to save the file it gets while staying on the page. *@
+<form id="@DownloadForm" method="post" action="@($"/media/download?returnUrl={Uri.EscapeDataString(ReturnUrl)}")">
+    <AntiforgeryToken />
+</form>
+
+<ConfirmDialog Id="@DeleteDialog" Title="Delete this upload?" ConfirmText="Delete" IsDangerous IsInPlace OnConfirm="Delete">
+    <div class="confirm-item">
+        <div class="confirm-preview" data-confirm-preview></div>
+        <p>Gone for everyone, and this can't be undone.</p>
+    </div>
+</ConfirmDialog>
+
+@code {
+    public const string ApprovalForm = "item-approval";
+    public const string DeleteDialog = "delete-item";
+    public const string DownloadForm = "item-download";
+
+    private ApiError? _error;
+
+    [SupplyParameterFromForm(FormName = ApprovalForm)]
+    public string? ApprovedItemIds { get; set; }
+
+    [SupplyParameterFromForm(FormName = DeleteDialog, Name = ConfirmDialog.ConfirmValue)]
+    public string? DeletedItemIds { get; set; }
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    /// <summary>
+    /// Page to show once done, which is the one the items are on
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required string ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm(FormName = ApprovalForm)]
+    public string? RevokedItemIds { get; set; }
+
+    private async Task ChangeApproval()
+    {
+        var ct = HttpContext.RequestAborted;
+
+        // Only the button that was clicked is part of the form.
+        Leave(
+            ApprovedItemIds is null
+                ? await Api.RevokeItemApprovals(ItemIds.Read(RevokedItemIds), ct)
+                : await Api.ApproveItems(ItemIds.Read(ApprovedItemIds), ct)
+        );
+    }
+
+    private async Task Delete() =>
+        Leave(await Api.DeleteItems(ItemIds.Read(DeletedItemIds), HttpContext.RequestAborted));
+
+    private void Leave(ApiError? error)
+    {
+        _error = error;
+
+        if (error is null)
+            Navigation.NavigateTo(ReturnUrl);
+    }
+}
