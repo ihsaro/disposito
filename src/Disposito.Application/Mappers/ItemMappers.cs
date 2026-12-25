@@ -13,6 +13,7 @@ public static class ItemMappers
                 ContentType: src.ContentType,
                 EventId: src.EventId,
                 FileName: src.FileName,
+                IsApproved: src.IsApproved,
                 ItemId: src.Id,
                 Size: src.Size,
                 UploadedAtUtc: src.UploadedAtUtc,

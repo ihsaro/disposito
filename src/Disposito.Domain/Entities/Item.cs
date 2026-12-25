@@ -6,6 +6,7 @@ public class Item : AuditableBaseEntity
     public required int EventId { get; set; }
     public required string FileName { get; set; }
     public required string FileReference { get; set; }
+    public required bool IsApproved { get; set; }
     public required long Size { get; set; }
     public required DateTime UploadedAtUtc { get; set; }
 

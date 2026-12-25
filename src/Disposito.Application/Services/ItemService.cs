@@ -22,6 +22,9 @@ public class ItemService(
     IStorageAgent storage
 ) : IItemService
 {
+    public Task<Result<ItemResponse>> ApproveItem(int itemId, CancellationToken ct) =>
+        SetApproval(itemId, true, ct);
+
     public async Task<Result> DeleteItem(int itemId, CancellationToken ct)
     {
         var isAdmin = IsAdmin();
@@ -53,12 +56,15 @@ public class ItemService(
         var isAdmin = IsAdmin();
         var userId = session.UserId;
 
-        // Same items as the ones listed, hence users not seeing theirs while the event is unpublished.
+        // Same items as the ones listed, hence users not seeing any while the event is unpublished.
         var item = await itemRepository.GetAsync(
             new Specification<Item>
             {
                 Criteria = x =>
-                    x.Id == itemId && (isAdmin || (x.CreatedBy == userId && x.Event.IsPublished)),
+                    x.Id == itemId
+                    && (
+                        isAdmin || (x.Event.IsPublished && (x.IsApproved || x.CreatedBy == userId))
+                    ),
             },
             ct
         );
@@ -85,16 +91,21 @@ public class ItemService(
         var isAdmin = IsAdmin();
         var userId = session.UserId;
 
+        // Users see the items approved by an admin, and their own ones even before that.
         var items = await itemRepository.ListAsync(
             new Specification<Item>
             {
-                Criteria = x => x.EventId == eventId && (isAdmin || x.CreatedBy == userId),
+                Criteria = x =>
+                    x.EventId == eventId && (isAdmin || x.IsApproved || x.CreatedBy == userId),
             },
             ct
         );
 
         return items.OrderBy(x => x.Id).Select(x => x.ToItemResponse()).ToList();
     }
+
+    public Task<Result<ItemResponse>> RevokeItemApproval(int itemId, CancellationToken ct) =>
+        SetApproval(itemId, false, ct);
 
     public async Task<Result<IEnumerable<ItemResponse>>> UploadItems(
         int eventId,
@@ -137,6 +148,7 @@ public class ItemService(
                         EventId = eventId,
                         FileName = file.Name,
                         FileReference = await storage.Save(file.Content, type.Extension, ct),
+                        IsApproved = false,
                         Size = file.Size,
                         UploadedAtUtc = DateTime.UtcNow,
                     }
@@ -191,4 +203,23 @@ public class ItemService(
     }
 
     private bool IsAdmin() => session.IsInRole(Roles.Admin);
+
+    private async Task<Result<ItemResponse>> SetApproval(
+        int itemId,
+        bool isApproved,
+        CancellationToken ct
+    )
+    {
+        var item = await itemRepository.GetByIdAsync(itemId, ct);
+
+        if (item is null)
+            return new Error(Errors.ItemNotFound, ErrorType.NotFound);
+
+        item.IsApproved = isApproved;
+
+        itemRepository.Update(item);
+        await db.CommitAsync(ct);
+
+        return item.ToItemResponse();
+    }
 }

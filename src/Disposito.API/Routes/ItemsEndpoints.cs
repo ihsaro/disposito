@@ -1,6 +1,8 @@
 using System.Net.Mime;
+using Disposito.API.Authorization;
 using Disposito.Application.Media;
 using Disposito.Application.Services.Interfaces;
+using Disposito.Contract.Items;
 using Disposito.Domain.Architecture.Result;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -13,11 +15,32 @@ public static class ItemsEndpoints
     {
         var group = app.MapGroup("items").WithTags("Items").RequireAuthorization();
 
+        group.MapPut("{itemId:int}/approval", ApproveItem).RequireAuthorization(Policies.AdminOnly);
         group.MapDelete("{itemId:int}", DeleteItem);
         group.MapGet("{itemId:int}/download", DownloadItem).ProducesMedia();
+        group
+            .MapDelete("{itemId:int}/approval", RevokeItemApproval)
+            .RequireAuthorization(Policies.AdminOnly);
         group.MapGet("{itemId:int}/content", ViewItem).ProducesMedia();
 
         return app;
+    }
+
+    private static async Task<
+        Results<Ok<Result<ItemResponse>>, NotFound<Result<ItemResponse>>>
+    > ApproveItem(
+        [FromRoute] int itemId,
+        [FromServices] IItemService itemService,
+        CancellationToken ct
+    )
+    {
+        var result = await itemService.ApproveItem(itemId, ct);
+
+        return result switch
+        {
+            ItemResponse => TypedResults.Ok(result),
+            Error => TypedResults.NotFound(result),
+        };
     }
 
     private static async Task<Results<Ok<Result>, NotFound<Result>>> DeleteItem(
@@ -54,6 +77,23 @@ public static class ItemsEndpoints
                 enableRangeProcessing: true
             ),
             Error error => TypedResults.NotFound(error),
+        };
+    }
+
+    private static async Task<
+        Results<Ok<Result<ItemResponse>>, NotFound<Result<ItemResponse>>>
+    > RevokeItemApproval(
+        [FromRoute] int itemId,
+        [FromServices] IItemService itemService,
+        CancellationToken ct
+    )
+    {
+        var result = await itemService.RevokeItemApproval(itemId, ct);
+
+        return result switch
+        {
+            ItemResponse => TypedResults.Ok(result),
+            Error => TypedResults.NotFound(result),
         };
     }
 

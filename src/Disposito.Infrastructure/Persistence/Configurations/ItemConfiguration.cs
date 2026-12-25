@@ -10,6 +10,7 @@ public class ItemConfiguration : BaseEntityConfiguration<Item>
         builder.Property(x => x.ContentType).IsRequired();
         builder.Property(x => x.FileName).IsRequired();
         builder.Property(x => x.FileReference).IsRequired();
+        builder.Property(x => x.IsApproved).IsRequired();
         builder.Property(x => x.Size).IsRequired();
         builder.Property(x => x.UploadedAtUtc).IsRequired();
 
