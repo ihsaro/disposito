@@ -1,10 +1,10 @@
 using Disposito.Application.Services.Interfaces;
-using Disposito.Contract.Authentication;
-using Disposito.Contract.Users;
 using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Result;
 using Disposito.Domain.Constants;
+using Disposito.SharedKernel.Contracts.Authentication;
+using Disposito.SharedKernel.Contracts.Users;
 
 namespace Disposito.Application.Services;
 

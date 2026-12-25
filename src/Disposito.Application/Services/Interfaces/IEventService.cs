@@ -1,5 +1,5 @@
-using Disposito.Contract.Events;
 using Disposito.Domain.Architecture.Result;
+using Disposito.SharedKernel.Contracts.Events;
 
 namespace Disposito.Application.Services.Interfaces;
 

@@ -11,9 +11,9 @@
   <Folder Name="/src/">
     <Project Path="src/Disposito.API/Disposito.API.csproj" />
     <Project Path="src/Disposito.Application/Disposito.Application.csproj" />
-    <Project Path="src/Disposito.Contract/Disposito.Contract.csproj" />
     <Project Path="src/Disposito.Domain/Disposito.Domain.csproj" />
     <Project Path="src/Disposito.Infrastructure/Disposito.Infrastructure.csproj" />
+    <Project Path="src/Disposito.SharedKernel/Disposito.SharedKernel.csproj" />
     <Project Path="src/Disposito.Web/Disposito.Web.csproj" />
   </Folder>
 </Solution>

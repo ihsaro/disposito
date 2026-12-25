@@ -1,4 +1,4 @@
-namespace Disposito.Contract.Authentication;
+namespace Disposito.SharedKernel.Contracts.Authentication;
 
 public class RegisterRequest
 {

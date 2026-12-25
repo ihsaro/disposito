@@ -1,9 +1,9 @@
 using Disposito.API.Authorization;
 using Disposito.Application.Media;
 using Disposito.Application.Services.Interfaces;
-using Disposito.Contract.Events;
-using Disposito.Contract.Items;
 using Disposito.Domain.Architecture.Result;
+using Disposito.SharedKernel.Contracts.Events;
+using Disposito.SharedKernel.Contracts.Items;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 

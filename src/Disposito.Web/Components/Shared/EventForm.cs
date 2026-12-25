@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using Disposito.Contract.Events;
+using Disposito.SharedKernel.Contracts.Events;
 
 namespace Disposito.Web.Components.Shared;
 

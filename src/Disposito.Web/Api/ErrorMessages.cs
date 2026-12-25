@@ -1,5 +1,5 @@
 using System.Net;
-using Disposito.Contract.Constants;
+using Disposito.SharedKernel.Constants;
 
 namespace Disposito.Web.Api;
 

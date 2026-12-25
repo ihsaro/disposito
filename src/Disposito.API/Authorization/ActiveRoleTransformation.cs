@@ -1,6 +1,6 @@
 using System.Security.Claims;
-using Disposito.Contract.Constants;
 using Disposito.Domain.Constants;
+using Disposito.SharedKernel.Constants;
 using Microsoft.AspNetCore.Authentication;
 
 namespace Disposito.API.Authorization;

@@ -1,4 +1,4 @@
-namespace Disposito.Contract.Events;
+namespace Disposito.SharedKernel.Contracts.Events;
 
 public record EventResponse(
     string? Description,

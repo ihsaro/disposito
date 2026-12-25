@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Disposito.Contract.Items;
+using Disposito.SharedKernel.Contracts.Items;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.IdentityModel.JsonWebTokens;

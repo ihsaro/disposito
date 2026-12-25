@@ -1,5 +1,5 @@
-using Disposito.Contract.Events;
 using Disposito.Domain.Entities;
+using Disposito.SharedKernel.Contracts.Events;
 
 namespace Disposito.Application.Mappers;
 

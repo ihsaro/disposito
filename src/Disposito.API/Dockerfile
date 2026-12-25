@@ -8,16 +8,16 @@ WORKDIR /repo
 COPY Directory.Packages.props .
 COPY src/Disposito.API/Disposito.API.csproj src/Disposito.API/
 COPY src/Disposito.Application/Disposito.Application.csproj src/Disposito.Application/
-COPY src/Disposito.Contract/Disposito.Contract.csproj src/Disposito.Contract/
 COPY src/Disposito.Domain/Disposito.Domain.csproj src/Disposito.Domain/
 COPY src/Disposito.Infrastructure/Disposito.Infrastructure.csproj src/Disposito.Infrastructure/
+COPY src/Disposito.SharedKernel/Disposito.SharedKernel.csproj src/Disposito.SharedKernel/
 RUN dotnet restore src/Disposito.API/Disposito.API.csproj
 
 COPY src/Disposito.API/ src/Disposito.API/
 COPY src/Disposito.Application/ src/Disposito.Application/
-COPY src/Disposito.Contract/ src/Disposito.Contract/
 COPY src/Disposito.Domain/ src/Disposito.Domain/
 COPY src/Disposito.Infrastructure/ src/Disposito.Infrastructure/
+COPY src/Disposito.SharedKernel/ src/Disposito.SharedKernel/
 RUN dotnet publish src/Disposito.API/Disposito.API.csproj --configuration Release --no-restore --output /publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0

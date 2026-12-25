@@ -1,4 +1,4 @@
-namespace Disposito.Contract.Constants;
+namespace Disposito.SharedKernel.Constants;
 
 public static class Headers
 {

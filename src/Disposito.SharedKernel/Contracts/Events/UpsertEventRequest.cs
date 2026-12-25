@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Disposito.Contract.Constants;
+using Disposito.SharedKernel.Constants;
 
-namespace Disposito.Contract.Events;
+namespace Disposito.SharedKernel.Contracts.Events;
 
 public class UpsertEventRequest : IValidatableObject
 {

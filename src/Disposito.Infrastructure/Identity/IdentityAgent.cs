@@ -1,8 +1,8 @@
-using Disposito.Contract.Constants;
 using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Result;
 using Disposito.Infrastructure.Persistence;
+using Disposito.SharedKernel.Constants;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 

@@ -1,4 +1,4 @@
-namespace Disposito.Contract.Items;
+namespace Disposito.SharedKernel.Contracts.Items;
 
 public record ItemResponse(
     string ContentType,

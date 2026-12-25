@@ -1,5 +1,5 @@
 using System.Globalization;
-using Disposito.Contract.Events;
+using Disposito.SharedKernel.Contracts.Events;
 
 namespace Disposito.Web.Display;
 

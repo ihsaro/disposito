@@ -1,3 +1,3 @@
-namespace Disposito.Contract.Users;
+namespace Disposito.SharedKernel.Contracts.Users;
 
 public record UserResponse(string EmailAddress, IReadOnlyList<string> Roles, int UserId);

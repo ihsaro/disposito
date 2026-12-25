@@ -1,4 +1,4 @@
-using Disposito.Contract.Users;
+using Disposito.SharedKernel.Contracts.Users;
 using Disposito.Web.Authentication;
 
 namespace Disposito.Web.Display;

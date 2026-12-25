@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Disposito.Contract.Constants;
+using Disposito.SharedKernel.Constants;
 
-namespace Disposito.Contract.Items;
+namespace Disposito.SharedKernel.Contracts.Items;
 
 /// <summary>
 /// Items to do the same thing to, all at once

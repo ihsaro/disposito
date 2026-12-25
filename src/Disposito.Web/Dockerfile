@@ -6,12 +6,12 @@ WORKDIR /repo
 
 # Restored before the code is copied, so packages are only downloaded again when a project file changes.
 COPY Directory.Packages.props .
-COPY src/Disposito.Contract/Disposito.Contract.csproj src/Disposito.Contract/
+COPY src/Disposito.SharedKernel/Disposito.SharedKernel.csproj src/Disposito.SharedKernel/
 COPY src/Disposito.Web/Disposito.Web.csproj src/Disposito.Web/
 # The SDK only restores the package holding blazor.web.js when it finds .razor files, which are not copied yet.
 RUN dotnet restore src/Disposito.Web/Disposito.Web.csproj -p:RequiresAspNetWebAssets=true
 
-COPY src/Disposito.Contract/ src/Disposito.Contract/
+COPY src/Disposito.SharedKernel/ src/Disposito.SharedKernel/
 COPY src/Disposito.Web/ src/Disposito.Web/
 RUN dotnet publish src/Disposito.Web/Disposito.Web.csproj --configuration Release --no-restore --output /publish
 

@@ -1,6 +1,6 @@
-using Disposito.Contract.Items;
-using Disposito.Contract.Users;
 using Disposito.Domain.Architecture.Result;
+using Disposito.SharedKernel.Contracts.Items;
+using Disposito.SharedKernel.Contracts.Users;
 
 namespace Disposito.Application.Services.Interfaces;
 

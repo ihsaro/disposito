@@ -1,5 +1,5 @@
-using Disposito.Contract.Users;
 using Disposito.Domain.Architecture.Identity;
+using Disposito.SharedKernel.Contracts.Users;
 
 namespace Disposito.Application.Mappers;
 

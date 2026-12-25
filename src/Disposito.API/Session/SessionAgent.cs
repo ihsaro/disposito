@@ -1,6 +1,6 @@
 using System.Security.Claims;
-using Disposito.Contract.Constants;
 using Disposito.Domain.Architecture.Session.Interfaces;
+using Disposito.SharedKernel.Constants;
 using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Disposito.API.Session;

@@ -1,4 +1,4 @@
-using Disposito.Contract.Items;
+using Disposito.SharedKernel.Contracts.Items;
 
 namespace Disposito.Web.Display;
 

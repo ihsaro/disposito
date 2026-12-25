@@ -1,8 +1,8 @@
 using System.Net.Mime;
-using Disposito.Contract.Authentication;
-using Disposito.Contract.Events;
-using Disposito.Contract.Items;
-using Disposito.Contract.Users;
+using Disposito.SharedKernel.Contracts.Authentication;
+using Disposito.SharedKernel.Contracts.Events;
+using Disposito.SharedKernel.Contracts.Items;
+using Disposito.SharedKernel.Contracts.Users;
 
 namespace Disposito.Web.Api;
 

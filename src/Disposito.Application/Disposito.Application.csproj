@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\Disposito.Domain\Disposito.Domain.csproj" />
-    <ProjectReference Include="..\Disposito.Contract\Disposito.Contract.csproj" />
+    <ProjectReference Include="..\Disposito.SharedKernel\Disposito.SharedKernel.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

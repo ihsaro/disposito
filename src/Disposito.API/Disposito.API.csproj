@@ -2,7 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Disposito.Application\Disposito.Application.csproj" />
     <ProjectReference Include="..\Disposito.Infrastructure\Disposito.Infrastructure.csproj" />
-    <ProjectReference Include="..\Disposito.Contract\Disposito.Contract.csproj" />
+    <ProjectReference Include="..\Disposito.SharedKernel\Disposito.SharedKernel.csproj" />
   </ItemGroup>
 
   <ItemGroup>

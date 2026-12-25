@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using Disposito.Contract.Constants;
+using Disposito.SharedKernel.Constants;
 using Microsoft.AspNetCore.Authentication;
 
 namespace Disposito.Web.Authentication;

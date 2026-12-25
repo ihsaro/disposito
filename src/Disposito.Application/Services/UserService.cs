@@ -1,8 +1,5 @@
 using Disposito.Application.Mappers;
 using Disposito.Application.Services.Interfaces;
-using Disposito.Contract.Constants;
-using Disposito.Contract.Items;
-using Disposito.Contract.Users;
 using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Persistence.Interfaces;
@@ -13,6 +10,9 @@ using Disposito.Domain.Architecture.Storage.Interfaces;
 using Disposito.Domain.Constants;
 using Disposito.Domain.Entities;
 using Disposito.Domain.Repositories;
+using Disposito.SharedKernel.Constants;
+using Disposito.SharedKernel.Contracts.Items;
+using Disposito.SharedKernel.Contracts.Users;
 
 namespace Disposito.Application.Services;
 

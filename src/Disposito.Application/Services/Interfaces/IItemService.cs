@@ -1,6 +1,6 @@
 using Disposito.Application.Media;
-using Disposito.Contract.Items;
 using Disposito.Domain.Architecture.Result;
+using Disposito.SharedKernel.Contracts.Items;
 
 namespace Disposito.Application.Services.Interfaces;
 
