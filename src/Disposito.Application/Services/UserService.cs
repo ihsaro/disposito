@@ -122,6 +122,21 @@ public class UserService(
         };
     }
 
+    public async Task<Result<UserResponse>> RevokeAdmin(int userId, CancellationToken ct)
+    {
+        // As when deleting, so that there is always an admin left.
+        if (userId == session.UserId)
+            return new Error(Errors.CannotRevokeOwnAdminRights, ErrorType.BadRequest);
+
+        var result = await identityAgent.RemoveRole(userId, Roles.Admin, ct);
+
+        return result switch
+        {
+            UserAccount user => user.ToUserResponse(),
+            Error error => error,
+        };
+    }
+
     private Task<IEnumerable<Item>> GetItems(int userId, CancellationToken ct) =>
         itemRepository.ListAsync(
             new Specification<Item> { Criteria = x => x.CreatedBy == userId },

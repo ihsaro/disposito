@@ -12,4 +12,5 @@ public interface IUserService
     Task<Result<IEnumerable<ItemResponse>>> ListItems(int userId, CancellationToken ct);
     Task<Result<IEnumerable<UserResponse>>> ListUsers(CancellationToken ct);
     Task<Result<UserResponse>> MakeAdmin(int userId, CancellationToken ct);
+    Task<Result<UserResponse>> RevokeAdmin(int userId, CancellationToken ct);
 }

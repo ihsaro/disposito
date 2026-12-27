@@ -105,7 +105,7 @@ public interface IIdentityAgent
     Task<Result<UserAccount>> GetUser(int userId, CancellationToken ct);
 
     /// <summary>
-    /// Checks whether a session can go on, which ends as soon as the password changes or the user is deleted
+    /// Checks whether a session can go on, which ends as soon as the password changes, or the user loses a role or is deleted
     /// </summary>
     /// <param name="userId">Id of the user</param>
     /// <param name="sessionStamp">Stamp the user had when the session started</param>
@@ -119,6 +119,16 @@ public interface IIdentityAgent
     /// <param name="ct">Cancellation token</param>
     /// <returns>Users along with every role of theirs</returns>
     Task<IReadOnlyList<UserAccount>> ListUsers(CancellationToken ct);
+
+    /// <summary>
+    /// Takes a role away from a user, ending every session of the user as these still have it. Does nothing
+    /// if the user does not have the role.
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="role">Role to be taken away</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>User along with every role left, or a NotFound error if it does not exist</returns>
+    Task<Result<UserAccount>> RemoveRole(int userId, string role, CancellationToken ct);
 
     /// <summary>
     /// Changes the password of a user who got a token by email, ending every session of the user. As this

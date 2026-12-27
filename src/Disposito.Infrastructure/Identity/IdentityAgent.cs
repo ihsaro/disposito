@@ -166,6 +166,31 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
     public async Task<IReadOnlyList<UserAccount>> ListUsers(CancellationToken ct) =>
         await ToUserAccounts(db.Users.OrderBy(x => x.Id)).ToListAsync(ct);
 
+    public async Task<Result<UserAccount>> RemoveRole(int userId, string role, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+            return new Error(Errors.UserNotFound, ErrorType.NotFound);
+
+        if (await userManager.IsInRoleAsync(user, role))
+        {
+            // Access tokens hold the roles, so the role would live on in the ones already issued. Both
+            // are committed together, for it not to be gone here while still working there.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+            ThrowIfFailed(
+                $"remove role '{role}'",
+                await userManager.RemoveFromRoleAsync(user, role)
+            );
+            ThrowIfFailed("end the sessions", await userManager.UpdateSecurityStampAsync(user));
+
+            await transaction.CommitAsync(ct);
+        }
+
+        return await GetUser(userId, ct);
+    }
+
     public async Task<Result> ResetPassword(
         int userId,
         string token,
@@ -213,8 +238,9 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
     private static Error ToError(IdentityResult result) =>
         new(result.Errors.Select(x => x.Description), ErrorType.BadRequest);
 
-    // Identity renews the security stamp whenever the password changes. It is meant to stay secret,
-    // while anyone can read what a token holds, hence only its hash being handed out.
+    // Identity renews the security stamp whenever the password changes, and RemoveRole does it too. It
+    // is meant to stay secret, while anyone can read what a token holds, hence only its hash being
+    // handed out.
     private static string ToSessionStamp(string securityStamp) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(securityStamp)));
 

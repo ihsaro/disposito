@@ -8,8 +8,8 @@ namespace Disposito.API.Session;
 public static class SessionValidator
 {
     /// <summary>
-    /// Refuses an access token that has not expired yet, but whose user has changed its password or was
-    /// deleted since it was issued
+    /// Refuses an access token that has not expired yet, but whose user has changed its password, lost a
+    /// role or was deleted since it was issued
     /// </summary>
     public static async Task Validate(TokenValidatedContext context)
     {

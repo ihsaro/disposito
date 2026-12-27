@@ -37,6 +37,7 @@ These were learned along the way:
 | `Item` | Photo, video, upload, shot | One uploaded file |
 | `IsApproved` | Shared / In review | Whether all guests see the item |
 | Revoke approval | Stop sharing | Hides the item from other guests, without deleting it |
+| Revoke admin | Revoke admin | Turns an admin back into a guest, without deleting the account |
 | `IsPublished` | Draft, when false | Whether guests see the event |
 | `PerPersonItemLimit` | Shots per person | How many items each person can have in an event |
 | Users | People | The accounts |
@@ -82,7 +83,8 @@ These were learned along the way:
 - **Admins always have both roles.** On the website they act as admin after logging in, and can switch to guest, for example to upload. They then see exactly what guests see.
 - The first admin is made with `scripts/create-admin.sql`, from a confirmed account.
 - Admins create others with **People > New admin**, which takes an email that has no account yet and sends an invitation: a link valid for 1 hour to choose a password. **Make admin** does it for an existing account, if its email is confirmed. No email is sent then.
-- Deleting an account deletes its items and their files. Admins can't delete their own account, so there is always one left. An admin can't be turned back into a guest.
+- Deleting an account deletes its items and their files. Admins can't delete their own account, so there is always one left.
+- **Revoke admin** turns another admin back into a guest, who keeps the account, the password and the uploads. It takes effect at once, by ending every session of that person. No email is sent. Admins can't revoke their own rights, for the same reason as above. For someone who hasn't accepted the invitation yet, its link stops working, and "Forgot your password?" gives a new one.
 - Roles are read when logging in, so a new admin has to log out and in again. Admins created by email aren't affected.
 
 ## 3. Architecture
@@ -219,7 +221,7 @@ An agent goes in the API only if it needs the HTTP request or the setup of the A
 ### Sessions and roles
 
 - The access token is a JWT (HS256) lasting 1 hour, with `sub` (the id), `email`, one `role` per role, and `session_stamp`. There is no refresh token. Claims keep these short names, as `MapInboundClaims` is off.
-- `session_stamp` is a hash of Identity's security stamp, which changes with the password. `SessionValidator` compares it on every request, for one small query. A session therefore ends at once when the password changes or the account is deleted.
+- `session_stamp` is a hash of Identity's security stamp, which changes with the password. `RemoveRole` renews it too, as Identity doesn't when a role is removed. `SessionValidator` compares it on every request, for one small query. A session therefore ends at once when the password changes, a role is removed or the account is deleted. Adding a role doesn't end it.
 - **`X-Active-Role` header:** `ActiveRoleTransformation` takes away every other role for that request. Without it, all roles apply, so an admin calling the API directly can also upload. It can only remove roles: an unknown one leaves none. ASP.NET Core runs it after each successful authentication, and only supports one `IClaimsTransformation`.
 - Endpoints use `Policies.AdminOnly` and `Policies.UserOnly`, never the name of a role. What depends on data is checked in the service, with `session.UserId` and `session.IsInRole`. What someone may not see gets the same 404 as what doesn't exist.
 
@@ -227,7 +229,7 @@ An agent goes in the API only if it needs the HTTP request or the setup of the A
 
 `AccountEmailService` writes the three emails, in HTML with the styles on the elements, and in text: `SendConfirmation` (at sign-up, or a new link), `SendInvitation` (only from `CreateAdmin`) and `SendPasswordReset`. The last two hold the same kind of link.
 
-- Confirmation links use Identity's default token provider, 24 hours. They can be used again until the password changes. The others use `PasswordResetTokenProvider`, 1 hour. If a duration changes, change the text of the emails and pages too.
+- Confirmation links use Identity's default token provider, 24 hours. They can be used again until the password changes. Every link stops working when the security stamp changes. The others use `PasswordResetTokenProvider`, 1 hour. If a duration changes, change the text of the emails and pages too.
 - The tokens are protected by keys of ASP.NET Core data protection, kept in a volume.
 - `Forgot password` and `resend confirmation` reserve the address with `TryReserve` before looking for the account, as the answers must not tell whether there is one.
 - `EmailNotConfirmed` is only answered to someone who knows the password, for the same reason. Signing up does tell that an email is taken.
@@ -265,6 +267,7 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 | `GET /users/{id}/items` | Admin | | 200, items of all events | 404 |
 | `POST /users/admins` | Admin | `emailAddress` | 201, user | 400, 500 `EmailNotSent` |
 | `PUT /users/{id}/admin` | Admin | | 200, user | 400 `EmailNotConfirmed`, 404 |
+| `DELETE /users/{id}/admin` | Admin | | 200, user | 400 `CannotRevokeOwnAdminRights`, 404 |
 | `DELETE /users/{id}` | Admin | | 200 | 400 `CannotDeleteOwnAccount`, 404 |
 
 - **User:** `userId`, `emailAddress`, `isEmailConfirmed`, `roles`.
@@ -280,7 +283,7 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 - **Static server side rendering only**, as the owner asked: no `@rendermode`, no `@onclick`, no state between requests. `@code` runs from scratch each time, also when a form is sent. `blazor.web.js` only updates the page in place when following links, and for forms with `data-enhance`.
 - Pages get `HttpContext` as a cascading parameter, and pass `HttpContext.RequestAborted` to `ApiClient`, which has one method per endpoint and returns `ApiResult<T>`, or `ApiError?` when there is nothing else to get.
 - After a success, go to a page with `NavigateTo`, so that reloading doesn't send the form again. Neither `NavigateTo` nor `NotFound` stops the method: `return` if there is more after it.
-- Each form has its own name. Use an `EditForm`, or a `<form method="post" @formname @onsubmit>` with an `<AntiforgeryToken />`. The form has to be rendered again for its handler to run, which is why `ItemActions` is on the page even without items.
+- Each form has its own name. Use an `EditForm`, or a `<form method="post" @formname @onsubmit>` with an `<AntiforgeryToken />`. The form has to be rendered again for its handler to run, which is why `ItemActions` is on the page even without items, and the dialogs to make and revoke an admin whatever the role.
 - Addresses from a link or a form go through `LocalUrl.OrDefault` before being opened.
 - Hiding a button protects nothing: the API has to refuse it as well.
 
@@ -302,7 +305,7 @@ The cookie is not the JWT itself, which is inside as the token `access_token`. T
 | `/events/{id}?view=` | Logged in | Guests: `gallery` (approved) and `mine`, with the upload form. Admins: `review` and `gallery`. Opens the first view that has something |
 | `/events/{id}/items/{itemId}?view=` | Logged in | One item in full, dark, with previous and next. Approving in `review` goes on to the next item |
 | `/events/new`, `/events/{id}/edit` | Admin | Same form, with delete |
-| `/users`, `/users/{id}`, `/users/new-admin` | Admin | People, their uploads, make admin, delete |
+| `/users`, `/users/{id}`, `/users/new-admin` | Admin | People, their uploads, make admin, revoke admin, delete |
 | `/access-denied`, `/error/{status}`, `/not-found` | Anyone | Messages. An admin acting as guest is offered to switch |
 
 Not pages: `POST /role` switches role. `GET /media/{id}` and `/media/{id}/download` and `POST /media/download` hand over the files of the API, because an `<img>` can't send a token. Files are cached for an hour by the browser only (`private`, `Vary: Cookie`) and sent with `nosniff`. `GET /media/download` only exists for coming back after an expired session.
@@ -459,6 +462,7 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | First admin through SQL, from an existing account | The owner preferred a script. A `seed-admin` command in the API was built, then dropped. The password never appears in the script or in git |
 | `POST /users/admins` refuses an email that has an account | Making an existing account an admin has to be done on purpose, with `PUT /users/{id}/admin` |
 | Admins keep the `User` role | They want to upload too. An earlier version replaced the role, which was wrong |
+| Revoking admin rights ends the sessions of that person | The access token holds the roles, so they would have stayed an admin for up to an hour |
 | Approved items are for all users | There was a first idea of people subscribing to events, which the owner dropped |
 | Uploaders see their own items before approval | Asked for by the owner, unlike a real disposable camera |
 | Items in a list and not a grid, with details and actions in each row | There is too much information for cards, and nobody should have to open an item to act on it |
@@ -470,7 +474,7 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | Token inside an encrypted cookie | Scripts can't steal it, and its content stays private |
 | Login blocked until the email is confirmed | Simplest and safest rule, although guests have to open an email before their first photo |
 | MailKit, and Mailpit for development | Microsoft advises against `SmtpClient`. MailKit is used in production too, Mailpit isn't |
-| A session check on every request | Tokens used to work for up to an hour after a password change or deletion |
+| A session check on every request | Tokens used to work for up to an hour after a password change or deletion. Revoking admin rights relies on it too |
 
 **History:** projects, `Result`, entities and persistence (8 to 17 December 2026), authentication and events (22 and 23), Docker, items, users, viewing and approval (23 to 25), then on 25 December the website, both roles, seeding, selection and zip, SharedKernel and the migrations container. Emails and passwords came on 26 and 27 December.
 
@@ -494,6 +498,7 @@ Known, and left as they are until the owner asks for more. Mention them when the
 - Lists load pictures in their original size, one by one while scrolling, and have no pages. This is slow for big events on mobile data.
 - HEIC, HEIF, 3GP, MKV and AVI can't be shown by all browsers, so they appear as an icon and can only be downloaded.
 - Several uploads at the same moment can exceed the shots per person.
+- Two admins revoking or deleting each other at the same moment can leave no admin. `scripts/create-admin.sql` makes one again.
 - If the API stops between saving a file and its reference, the file stays behind unused.
 - Logins last 1 hour. The email of an account can't be changed.
 - "Today" is the day of the server, which is UTC in Docker.

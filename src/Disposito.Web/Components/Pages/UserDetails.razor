@@ -17,6 +17,10 @@
                     {
                         <button type="button" class="btn-subtle" data-bs-toggle="dialog" data-bs-target="#make-admin">Make admin</button>
                     }
+                    @if (_user.IsAdmin)
+                    {
+                        <button type="button" class="btn-subtle" data-bs-toggle="dialog" data-bs-target="#revoke-admin">Revoke admin</button>
+                    }
                     <button type="button" class="btn-text theme-danger" data-bs-toggle="dialog" data-bs-target="#delete-user">Delete</button>
                 </div>
             }
@@ -50,12 +54,13 @@
 
     @if (_isManageable)
     {
-        @if (_canBecomeAdmin)
-        {
-            <ConfirmDialog Id="make-admin" Title="Make this person an admin?" ConfirmText="Make admin" OnConfirm="MakeAdmin">
-                <p>Admins see and manage every event, photo and account. They can still switch to guest to upload their own photos. This can't be undone from here.</p>
-            </ConfirmDialog>
-        }
+        @* Both are always there, as confirming would fail if the role had changed since the page was opened. *@
+        <ConfirmDialog Id="make-admin" Title="Make this person an admin?" ConfirmText="Make admin" OnConfirm="MakeAdmin">
+            <p>Admins see and manage every event, photo and account. They can still switch to guest to upload their own photos.</p>
+        </ConfirmDialog>
+        <ConfirmDialog Id="revoke-admin" Title="Revoke admin rights?" ConfirmText="Revoke admin" OnConfirm="RevokeAdmin">
+            <p>This person goes back to being a guest and is logged out right away. Their account and uploads stay.</p>
+        </ConfirmDialog>
         <ConfirmDialog Id="delete-user" Title="Delete this account?" ConfirmText="Delete" IsDangerous OnConfirm="Delete">
             <p>All of its photos and videos will be deleted with it. This can't be undone.</p>
         </ConfirmDialog>
@@ -92,7 +97,7 @@
             return;
         }
 
-        // The API refuses admins to delete their own account.
+        // The API refuses admins to delete their own account, or to revoke their own rights.
         _isManageable = user.UserId != HttpContext.User.UserId;
         _items = items;
         _user = user;
@@ -112,6 +117,14 @@
     private async Task MakeAdmin()
     {
         _error = await Api.MakeAdmin(UserId, HttpContext.RequestAborted);
+
+        if (_error is null)
+            Navigation.NavigateTo($"/users/{UserId}");
+    }
+
+    private async Task RevokeAdmin()
+    {
+        _error = await Api.RevokeAdmin(UserId, HttpContext.RequestAborted);
 
         if (_error is null)
             Navigation.NavigateTo($"/users/{UserId}");

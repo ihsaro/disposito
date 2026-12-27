@@ -9,6 +9,7 @@ public static class ErrorMessages
     {
         [Errors.AccountLockedOut] = "Too many attempts. Wait a few minutes, then try again.",
         [Errors.CannotDeleteOwnAccount] = "You can't delete your own account.",
+        [Errors.CannotRevokeOwnAdminRights] = "You can't revoke your own admin rights.",
         [Errors.EmailNotConfirmed] = "The email of this account isn't confirmed yet.",
         [Errors.EmailNotSent] = "The email couldn't be sent. Please try again in a minute.",
         [Errors.EmailSentRecently] = "You just asked for a link. Wait a minute, then try again.",

@@ -32,5 +32,6 @@ public static class Errors
 
     /* Users */
     public const string CannotDeleteOwnAccount = "CannotDeleteOwnAccount";
+    public const string CannotRevokeOwnAdminRights = "CannotRevokeOwnAdminRights";
     public const string UserNotFound = "UserNotFound";
 }

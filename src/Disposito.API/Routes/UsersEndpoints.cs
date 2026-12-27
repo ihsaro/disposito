@@ -22,6 +22,7 @@ public static class UsersEndpoints
         group.MapGet("{userId:int}/items", ListItems);
         group.MapGet("", ListUsers);
         group.MapPut("{userId:int}/admin", MakeAdmin);
+        group.MapDelete("{userId:int}/admin", RevokeAdmin);
 
         return app;
     }
@@ -108,6 +109,28 @@ public static class UsersEndpoints
     )
     {
         var result = await userService.MakeAdmin(userId, ct);
+
+        return result switch
+        {
+            UserResponse => TypedResults.Ok(result),
+            Error { Type: ErrorType.NotFound } => TypedResults.NotFound(result),
+            Error => TypedResults.BadRequest(result),
+        };
+    }
+
+    private static async Task<
+        Results<
+            Ok<Result<UserResponse>>,
+            BadRequest<Result<UserResponse>>,
+            NotFound<Result<UserResponse>>
+        >
+    > RevokeAdmin(
+        [FromRoute] int userId,
+        [FromServices] IUserService userService,
+        CancellationToken ct
+    )
+    {
+        var result = await userService.RevokeAdmin(userId, ct);
 
         return result switch
         {

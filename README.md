@@ -98,7 +98,7 @@ Everyone who signs up is a guest. The first admin is made with a script, [`scrip
 
 The account keeps its password, and can still be used as a guest.
 
-Admins can then create others on the website, without the script. On the **People** page, **New admin** creates a new account and sends it a link to choose a password, and **Make admin** on the page of a confirmed account makes it an admin.
+Admins can then create others on the website, without the script. On the **People** page, **New admin** creates a new account and sends it a link to choose a password, and **Make admin** on the page of a confirmed account makes it an admin. **Revoke admin** on the page of another admin turns them back into a guest.
 
 ## Seeding test data
 

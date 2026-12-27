@@ -145,6 +145,9 @@ public class ApiClient(HttpClient http)
     public Task<ApiError?> MakeAdmin(int userId, CancellationToken ct) =>
         Send(HttpMethod.Put, $"users/{userId}/admin", ct);
 
+    public Task<ApiError?> RevokeAdmin(int userId, CancellationToken ct) =>
+        Send(HttpMethod.Delete, $"users/{userId}/admin", ct);
+
     private static async Task<ApiError> ReadError(
         HttpResponseMessage response,
         CancellationToken ct
