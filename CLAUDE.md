@@ -1,0 +1,504 @@
+# Disposito
+
+A digital disposable camera for events such as weddings, parties and festivals. Guests upload photos and videos to an event, admins approve the ones that everyone gets to see. It is an ASP.NET Core API and a static Blazor website on .NET 11 and C# 15, with PostgreSQL, running in Docker.
+
+This file holds everything an agent needs to know: how to work here, what the application does, how it is built and why. It was written on 27 December 2026 from commit `f9053b1`. If it disagrees with the code, the code is right: fix this file in the same change. [README.md](README.md) is for people who want to run the application.
+
+Paths are shortened: `Domain/Entities` stands for `src/Disposito.Domain/Entities`.
+
+## 1. Working in this repository
+
+The owner asked for these:
+
+- **Leave every change unstaged.** Only they stage and commit, after reviewing. Never run `git add`, `commit` or `push`, and never touch what is already staged: the index marks what they have reviewed. New files stay untracked. When done, say which files changed.
+- **Always update this file when the domain or the structure changes**, in the same change and without being asked. The domain is what the application does: entities, rules, roles, who sees what, words. The structure is how it is built: projects and their references, folders, layers, agents, endpoints, pages, containers, settings. Correct every section that mentions what changed, remove what is no longer true, and add the reason to [Decisions](#13-decisions-and-their-reasons) if there was a choice to make.
+- **Run `dotnet ef` from the Infrastructure project only**, never from or through the API: no `--startup-project`, and no EF design package in the API.
+- **Don't add thumbnails**, and **don't split `compose.yaml`** into development and production files. Both were proposed and turned down, the second one for now.
+- **Words:** say "create admin" or "make admin", never "promote". Don't say "batch" for the endpoints of items.
+- **The README has four topics only:** what the application is, running it locally with Docker on Windows, macOS and Linux, creating an admin, and seeding test data. Technical notes go here instead.
+
+These were learned along the way:
+
+- **Ask before starting, stopping or restarting Docker Desktop.** It once hung after being restarted during a task, and the owner had to reboot. Check with `docker version` first, and put a timeout on docker commands.
+- **Test on a [throwaway copy](#12-testing)**, never on the containers and volumes of the `disposito` project, which hold the owner's data.
+- The owner works on Windows: give them commands in PowerShell.
+- A change is done once the code is formatted, builds without warnings, has no missing migration, was tried for real, and this file and the README still tell the truth.
+- The owner's commits look like `[PHASE-2] feat : what changed.`, with `feat`, `improvement` or `refacto`. Everything is on `master`. There is no CI.
+- The license is Apache 2.0. The GitHub repository, `ihsaro/disposito`, was private when this was written.
+
+## 2. What the application does
+
+### Words
+
+| In the code | On the website | Meaning |
+| --- | --- | --- |
+| `User` role | Guest | What everyone gets when signing up. Uploads items |
+| `Admin` role | Admin | Manages events, items and accounts |
+| `Item` | Photo, video, upload, shot | One uploaded file |
+| `IsApproved` | Shared / In review | Whether all guests see the item |
+| Revoke approval | Stop sharing | Hides the item from other guests, without deleting it |
+| `IsPublished` | Draft, when false | Whether guests see the event |
+| `PerPersonItemLimit` | Shots per person | How many items each person can have in an event |
+| Users | People | The accounts |
+
+### Events
+
+- Admins create, edit, publish and delete them. An event has a name, an optional description, a first day, an optional last day (without one it lasts a single day), an optional number of shots, and is a draft until published.
+- **There is no membership or invitation**: every logged in person sees every published event. The owner decided this.
+- Dates are only shown, and used to sort events into Happening now, Coming up and Past. They don't limit uploads: past and future events accept them too.
+- Deleting an event deletes its items and their files.
+
+### Items
+
+1. A guest uploads one or more files at once. Either all of them are saved or none. Each starts out not approved.
+2. An admin approves some of them. Everyone can then see and download these.
+3. An admin can stop sharing an item, or delete it.
+
+| Item | Its uploader | Other guests | Admins |
+| --- | --- | --- | --- |
+| Not approved | Sees it | No | See it |
+| Approved | Sees it | See it | See it |
+| Any, in a draft event | No | No | See it |
+
+- Guests delete their own items only, even once approved. Admins delete any.
+- Guests are not told who uploaded an item: the API only gives them an id. Admins see the email.
+- The limit counts the items that a person currently has in the event, so deleting one gives a shot back.
+- Only pictures and videos are accepted, recognised by their content and not by their name: JPEG, PNG, GIF, WebP, AVIF, HEIC, HEIF, MP4, MOV, 3GP, WebM, MKV, AVI.
+- A request can hold about 30 MB in total, which is the default of .NET, as the owner asked for.
+- Several items can be downloaded as one zip, by guests and admins alike.
+
+### Accounts
+
+- Signing up takes an email and a password. A link valid for 24 hours is sent, and **logging in is refused until the email is confirmed**. The login page then offers a new link.
+- "Forgot your password?" sends a link valid for 1 hour, which works once. Using it also confirms the email and lifts a lockout, as it proves that the email belongs to the person. The answer is the same whether or not the account exists.
+- Links open a page with a button instead of acting right away, because some mail scanners open every link.
+- Changing the password takes the current one. Every other session ends, and the current one goes on.
+- Passwords need 6 characters, with an upper and a lower case letter, a digit and a symbol. After 5 wrong ones, the account is locked for 5 minutes, on the login and change password pages together. These are the defaults of ASP.NET Core Identity.
+- An email that can be asked for by anyone (new confirmation link, password reset) is sent at most once a minute per address. The ones sent at sign-up and to a new admin don't count.
+- If the first email can't be sent, the account is deleted again, so that the person can retry with the same address.
+
+### Admins
+
+- **Admins always have both roles.** On the website they act as admin after logging in, and can switch to guest, for example to upload. They then see exactly what guests see.
+- The first admin is made with `scripts/create-admin.sql`, from a confirmed account.
+- Admins create others with **People > New admin**, which takes an email that has no account yet and sends an invitation: a link valid for 1 hour to choose a password. **Make admin** does it for an existing account, if its email is confirmed. No email is sent then.
+- Deleting an account deletes its items and their files. Admins can't delete their own account, so there is always one left. An admin can't be turned back into a guest.
+- Roles are read when logging in, so a new admin has to log out and in again. Admins created by email aren't affected.
+
+## 3. Architecture
+
+| Project | Holds | References | Must not hold |
+| --- | --- | --- | --- |
+| Domain | Entities, `Result`, options, roles, interfaces of agents and repositories | Nothing, and no package | Anything technical |
+| SharedKernel | Requests, responses, error codes and header names shared by the API and the website | Nothing | Entities, or logic other than validating a request |
+| Application | Services (the rules), mappers, file types, zip | Domain, SharedKernel | EF Core, HTTP, or anything that has an interface in Domain |
+| Infrastructure | Database, migrations, Identity, emails, file storage | Application | Rules of the application |
+| API | Endpoints, tokens, authorization, what needs the HTTP request | Application, Infrastructure, SharedKernel | Rules, or uses of Infrastructure outside `Program.cs` |
+| Web | The website, which only knows the API through HTTP | SharedKernel | References to any other project |
+
+If something only compiles after adding a reference between two projects, it is in the wrong project.
+
+**A request, from the browser to the database:** the browser sends a cookie to the website → the page calls `ApiClient` → `AccessTokenHandler` adds the token and active role → the endpoint of the API validates and calls one method of a service → the service uses repositories and agents, and returns a `Result` → the endpoint turns it into a status → the page shows the data or the error. The browser never talks to the API, so there is no CORS and no token in the browser.
+
+**Registration:** each layer has one extension method called from `Program.cs`: `RegisterApiDependencies`, `RegisterApplicationDependencies`, `RegisterInfrastructureDependencies` and `RegisterWebDependencies`. Services are transient, agents and repositories scoped, except `EmailAgent`, a singleton because it remembers who just got an email.
+
+## 4. Commands
+
+| To | Run | From |
+| --- | --- | --- |
+| Start or update everything, tables included | `docker compose up -d --build` | root |
+| Get the tools, once | `dotnet tool restore` | root |
+| Format, or only check | `dotnet csharpier format src`, `dotnet csharpier check src` | root |
+| Build | `dotnet build Disposito.slnx` | root |
+| Create a migration | `dotnet ef migrations add AddThing --output-dir Persistence/Migrations`, then format | `src/Disposito.Infrastructure` |
+| Check that none is missing | `dotnet ef migrations has-pending-model-changes` | `src/Disposito.Infrastructure` |
+| Update the database without Docker's `migrations` | `dotnet ef database update` | `src/Disposito.Infrastructure` |
+| Download the website's libraries again | `dotnet libman restore` | `src/Disposito.Web` |
+| Look for vulnerable packages | `dotnet list Disposito.slnx package --vulnerable --include-transitive` | root |
+| Follow the logs | `docker compose logs -f api` | root |
+| See the stored files | `docker compose exec storage ls -l /items` | root |
+| Delete everything, **data included** | `docker compose down -v` | root |
+
+The .NET 11 SDK is only needed for developing. The tools are pinned in `dotnet-tools.json`, at the root.
+
+**From an IDE:** start `docker compose up -d database mail migrations`, make sure that the `api` and `web` containers are stopped as they use the same ports, then run the API (`http://localhost:5037`, https on 7031) and Web (`http://localhost:5145`, https on 7032). Uploads then go to `src/Disposito.API/App_Data/items`, ignored by git, and not to the container.
+
+| Address | What |
+| --- | --- |
+| <http://localhost:5145> | Website |
+| <http://localhost:5037/scalar> | API documentation, in Development only. It has no field for the token: add the `Authorization` header by hand |
+| <http://localhost:8025> | Mailpit, with every email sent |
+| `localhost:5432` | Database `disposito`, user and password `postgres` |
+
+To get a token for calling the API directly:
+
+```powershell
+(Invoke-RestMethod http://localhost:5037/authentication/login -Method Post -ContentType application/json -Body (@{ emailAddress = Read-Host Email; password = Read-Host Password } | ConvertTo-Json)).accessToken
+```
+
+### Scripts
+
+Both run with `psql`, stop at the first error and change nothing then. Their header has the commands for PowerShell, Bash and other databases.
+
+- `scripts/create-admin.sql` takes `-v email=...`, refuses unknown or unconfirmed emails, and adds both roles to the account. The password is never involved.
+- `scripts/seed-test-data.sql` adds 9 confirmed guests, `alice@example.com` to `ivan@example.com`, and 8 events that are past, current or coming up, one of them a draft. It needs account 1 and copies its password hash, so the guests have the same password. Running it again only adds what is missing. For development only.
+
+```powershell
+Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com
+```
+
+## 5. Data
+
+`BaseEntity` has `Id` (int, generated). `AuditableBaseEntity` adds `CreatedAt`, `CreatedBy`, `UpdatedAt` and `UpdatedBy`. Both entities below are auditable. Tables have the singular name of the entity.
+
+| `Event` | | `Item` | |
+| --- | --- | --- | --- |
+| `Name` | text | `EventId` | int, foreign key, deleted with the event |
+| `Description` | text, optional | `FileName` | Name given by the uploader |
+| `StartDate` | date | `FileReference` | Name of the file in the storage |
+| `EndDate` | date, optional | `ContentType` | Found from the content |
+| `IsPublished` | bool | `Size` | Bytes |
+| `PerPersonItemLimit` | int, optional | `IsApproved` | bool |
+| `Items` | Navigation | `UploadedAtUtc` | timestamp |
+
+- `Item` has an index on `EventId, CreatedBy`. **`CreatedBy` is the uploader**, and has no foreign key: `UserService.DeleteUser` deletes the items itself.
+- Accounts are in the tables of ASP.NET Core Identity (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`...), with `int` ids. The user name is the email. Emails are unique. `IdentityUser` never leaves Infrastructure: other layers know `UserAccount`, `AuthenticatedUser` or the id.
+- Roles are seeded by the first migration through `RoleConfiguration`: `Admin` is 1 and `User` is 2. Their `ConcurrencyStamp` is written in the code, as a generated one would change with every migration.
+- Points in time are `DateTime` in UTC, which PostgreSQL insists on. Days are `DateOnly`. Enums would be saved as text.
+- Migrations: `InitialCreate`, then `ItemApproval`. Their classes start with `_` and a timestamp, which is how EF Core 11 names them.
+
+## 6. Backend
+
+### Result and errors
+
+```csharp
+public union Result(Ok, Error);
+public union Result<T>(T, Error);
+```
+
+Services return one of these instead of throwing for something a user can cause. Return a value or an `Error` directly, and tell them apart with a `switch`, which the compiler checks for missing cases. `Error` has a list of messages and an `ErrorType`, whose value is the HTTP status (400, 401, 403, 404, 429, 500).
+
+- Messages are codes from `SharedKernel/Constants/Errors.cs`. The sentences are in `Web/Api/ErrorMessages.cs`. The exception is Identity, whose sentences about emails and passwords are passed on as they are.
+- In interfaces under `Domain/Architecture`, `Result` without a type has to be written `Result.Result`, because of the namespace with that name.
+- In endpoints, `Ok` clashes with the one of ASP.NET Core: for a plain `Result`, match `Error` first, then use `_`.
+- As JSON, a `Result` is just the value, or the error. It can't be read back as a union, so `ApiClient` picks the type from the status.
+
+### Validation
+
+Requests implementing `IValidatableObject` are checked by `API/Filters/ValidationFilter.cs` before the endpoint runs, which answers 400 with every message. It covers the endpoints mapped on the group in `Program.cs` that has the filter. Only what the request says by itself is checked there, and the rest in the service.
+
+### Repositories and saving
+
+- `IRepository<T>` works for every entity without registering anything. Queries take a `Specification<T>` with `Criteria`, `Includes` and `IncludeStrings`. It neither sorts nor pages: services sort what they get.
+- Repositories only prepare changes. The service saves once with `IApplicationDbContext.CommitAsync`, which fills in the audit fields from the current user. Never call `SaveChangesAsync`, which leaves them out, and never set them by hand.
+- Copy what comes from the session to a variable before using it in `Criteria`.
+- `DesignTimeDbContextFactory` creates the context for `dotnet ef` and the `migrations` container. It reads `ConnectionStrings__Disposito`, or uses the local database. If the options of the context change in `InfrastructureDependencyResolver`, change them there too.
+
+### Agents
+
+An agent gives services access to something that isn't a rule of the application. The interface is in `Domain/Architecture/<Name>/Interfaces`, next to its options.
+
+| Agent | Where | Does |
+| --- | --- | --- |
+| `IIdentityAgent` | Infrastructure | Accounts, passwords, roles, link tokens, checking sessions |
+| `IEmailAgent` | Infrastructure | Sends through SMTP with MailKit, limits to one a minute per address |
+| `IStorageAgent` | Infrastructure | Saves, opens and deletes files |
+| `ISessionAgent` | API | Id and roles of the current user. Throws if there is none |
+| `ITokenAgent` | API | Creates access tokens |
+
+An agent goes in the API only if it needs the HTTP request or the setup of the API.
+
+### Files
+
+- `StorageAgent` writes to one flat folder, `Storage:RootPath`. The database keeps the reference only: a version 7 GUID and the extension of the real type, such as `01a2b649....png`. A failed save leaves nothing behind.
+- `MediaType.Detect` reads the first 64 bytes. The name and content type sent by the client are never trusted. Downloads get the extension of the real type, so that `page.html` can't be downloaded as a web page.
+- **Deleting: files first, then the database, with `CancellationToken.None`** from there on. If it fails halfway, the reference is still there and it can be tried again. A missing file is then treated as not found.
+- Uploading is the other way around: if saving to the database fails, the files are deleted.
+- `ItemArchive` builds the zip while sending it, so it is never in memory or on disk. It has no known length and can't be resumed. Same names get a number, and characters that Windows refuses become `_`. It is named after the event, or `Disposito.zip` for several events. Entries are compressed although it hardly helps, because some apps can't read uncompressed ones in a streamed zip.
+
+### Sessions and roles
+
+- The access token is a JWT (HS256) lasting 1 hour, with `sub` (the id), `email`, one `role` per role, and `session_stamp`. There is no refresh token. Claims keep these short names, as `MapInboundClaims` is off.
+- `session_stamp` is a hash of Identity's security stamp, which changes with the password. `SessionValidator` compares it on every request, for one small query. A session therefore ends at once when the password changes or the account is deleted.
+- **`X-Active-Role` header:** `ActiveRoleTransformation` takes away every other role for that request. Without it, all roles apply, so an admin calling the API directly can also upload. It can only remove roles: an unknown one leaves none. ASP.NET Core runs it after each successful authentication, and only supports one `IClaimsTransformation`.
+- Endpoints use `Policies.AdminOnly` and `Policies.UserOnly`, never the name of a role. What depends on data is checked in the service, with `session.UserId` and `session.IsInRole`. What someone may not see gets the same 404 as what doesn't exist.
+
+### Emails
+
+`AccountEmailService` writes the three emails, in HTML with the styles on the elements, and in text: `SendConfirmation` (at sign-up, or a new link), `SendInvitation` (only from `CreateAdmin`) and `SendPasswordReset`. The last two hold the same kind of link.
+
+- Confirmation links use Identity's default token provider, 24 hours. They can be used again until the password changes. The others use `PasswordResetTokenProvider`, 1 hour. If a duration changes, change the text of the emails and pages too.
+- The tokens are protected by keys of ASP.NET Core data protection, kept in a volume.
+- `Forgot password` and `resend confirmation` reserve the address with `TryReserve` before looking for the account, as the answers must not tell whether there is one.
+- `EmailNotConfirmed` is only answered to someone who knows the password, for the same reason. Signing up does tell that an email is taken.
+- Sending gives up after 15 seconds. `UseTls` uses STARTTLS, or TLS from the start on port 465.
+- `Infrastructure` references the ASP.NET Core framework for the token providers, so the `migrations` image is based on `aspnet` and not on `runtime`.
+
+## 7. API reference
+
+JSON is in camel case. A success is the value itself, or `{}` if there is none. An error is `{ "messages": ["EventNotFound"], "type": 404 }`. A 401 for a missing or ended session, a 403 for a missing role and a 413 have no body.
+
+| Endpoint | Who | Body | Answers with | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /authentication/register` | Anyone | `emailAddress`, `password` | 201, user | 400, 500 `EmailNotSent` |
+| `POST /authentication/confirm-email` | Anyone | `userId`, `token` | 200 | 400 `InvalidLink` |
+| `POST /authentication/resend-confirmation` | Anyone | `emailAddress` | 200 | 429 `EmailSentRecently`, 500 |
+| `POST /authentication/login` | Anyone | `emailAddress`, `password` | 200, `accessToken` | 401 `InvalidCredentials` or `AccountLockedOut`, 403 `EmailNotConfirmed` |
+| `POST /authentication/forgot-password` | Anyone | `emailAddress` | 200 | 429, 500 |
+| `POST /authentication/reset-password` | Anyone | `userId`, `token`, `newPassword` | 200 | 400 `InvalidLink` or about the password |
+| `POST /authentication/change-password` | Logged in | `currentPassword`, `newPassword` | 200, new `accessToken` | 400 `InvalidCurrentPassword`, `AccountLockedOut` or about the password |
+| `GET /events` | Logged in | | 200, events by start date | |
+| `GET /events/{id}` | Logged in | | 200, event | 404 `EventNotFound` |
+| `POST /events` | Admin | event | 201, event | 400 |
+| `PUT /events/{id}` | Admin | event, whole | 200, event | 400, 404 |
+| `DELETE /events/{id}` | Admin | | 200 | 404 |
+| `GET /events/{id}/items` | Logged in | | 200, visible items | 404 |
+| `POST /events/{id}/items` | User | Form, `files` | 201, items | 400 `NoItemUploaded`, `ItemLimitExceeded`, `InvalidItemType`, 404, 413 |
+| `GET /items/{id}/content` | Logged in | | The file, to be shown | 404 `ItemNotFound` |
+| `GET /items/{id}/download` | Logged in | | The file, to be saved | 404 |
+| `POST /items/download` | Logged in | `itemIds` | Zip | 400 `NoItemSelected`, 404 |
+| `POST /items/approve` | Admin | `itemIds` | 200, items | 400, 404 |
+| `POST /items/revoke-approval` | Admin | `itemIds` | 200, items | 400, 404 |
+| `POST /items/delete` | Logged in | `itemIds` | 200, deleted ids | 400, 404 |
+| `GET /users` | Admin | | 200, users | |
+| `GET /users/{id}` | Admin | | 200, user | 404 `UserNotFound` |
+| `GET /users/{id}/items` | Admin | | 200, items of all events | 404 |
+| `POST /users/admins` | Admin | `emailAddress` | 201, user | 400, 500 `EmailNotSent` |
+| `PUT /users/{id}/admin` | Admin | | 200, user | 400 `EmailNotConfirmed`, 404 |
+| `DELETE /users/{id}` | Admin | | 200 | 400 `CannotDeleteOwnAccount`, 404 |
+
+- **User:** `userId`, `emailAddress`, `isEmailConfirmed`, `roles`.
+- **Event:** `eventId`, `name`, `description`, `startDate`, `endDate`, `perPersonItemLimit`, `isPublished`. Requests have the same without the id. Errors: `InvalidEventName`, `InvalidEventDates`, `InvalidPerPersonItemLimit`.
+- **Item:** `itemId`, `eventId`, `fileName`, `contentType`, `size`, `isApproved`, `uploadedAtUtc`, `uploadedBy`.
+- Actions on items take one or more ids. The ones that are gone or not allowed are skipped, and only if none is left does it answer 404.
+- Files support ranges, for videos to be skipped through and downloads resumed.
+
+## 8. Website
+
+### How it renders
+
+- **Static server side rendering only**, as the owner asked: no `@rendermode`, no `@onclick`, no state between requests. `@code` runs from scratch each time, also when a form is sent. `blazor.web.js` only updates the page in place when following links, and for forms with `data-enhance`.
+- Pages get `HttpContext` as a cascading parameter, and pass `HttpContext.RequestAborted` to `ApiClient`, which has one method per endpoint and returns `ApiResult<T>`, or `ApiError?` when there is nothing else to get.
+- After a success, go to a page with `NavigateTo`, so that reloading doesn't send the form again. Neither `NavigateTo` nor `NotFound` stops the method: `return` if there is more after it.
+- Each form has its own name. Use an `EditForm`, or a `<form method="post" @formname @onsubmit>` with an `<AntiforgeryToken />`. The form has to be rendered again for its handler to run, which is why `ItemActions` is on the page even without items.
+- Addresses from a link or a form go through `LocalUrl.OrDefault` before being opened.
+- Hiding a button protects nothing: the API has to refuse it as well.
+
+### Session
+
+`HttpContext.StartSession` puts the token in the encrypted, `HttpOnly` cookie `disposito`, along with the id, the email, every role (`assigned_role`) and the active one (`role`). It ends together with the token. `User.IsAdmin` means acting as admin right now, and `User.OtherRole` is the one to switch to. When the API answers 401 to a token, `SessionExpiredMiddleware` logs out and goes to the login page, with the way back in `returnUrl`.
+
+The cookie is not the JWT itself, which is inside as the token `access_token`. To decrypt it: a `TicketDataFormat` with the keys of `web-keys-data`, the application name `/app/` (with the slash) and the purposes `Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware`, `Cookies` and `v2`.
+
+### Pages
+
+| Address | Who | What |
+| --- | --- | --- |
+| `/` | Anyone | Landing page. Goes to `/events` if logged in |
+| `/register`, `/login`, `/forgot-password`, `/resend-confirmation` | Anyone | Account forms. `/login` shows a notice for `?notice=email-confirmed` or `password-saved` |
+| `/confirm-email`, `/reset-password` | Anyone | Opened from emails, with `userId` and `token` |
+| `/change-password` | Logged in | Keeps the session and the active role |
+| `/events` | Logged in | Happening now, Coming up, Past |
+| `/events/{id}?view=` | Logged in | Guests: `gallery` (approved) and `mine`, with the upload form. Admins: `review` and `gallery`. Opens the first view that has something |
+| `/events/{id}/items/{itemId}?view=` | Logged in | One item in full, dark, with previous and next. Approving in `review` goes on to the next item |
+| `/events/new`, `/events/{id}/edit` | Admin | Same form, with delete |
+| `/users`, `/users/{id}`, `/users/new-admin` | Admin | People, their uploads, make admin, delete |
+| `/access-denied`, `/error/{status}`, `/not-found` | Anyone | Messages. An admin acting as guest is offered to switch |
+
+Not pages: `POST /role` switches role. `GET /media/{id}` and `/media/{id}/download` and `POST /media/download` hand over the files of the API, because an `<img>` can't send a token. Files are cached for an hour by the browser only (`private`, `Vary: Cookie`) and sent with `nosniff`. `GET /media/download` only exists for coming back after an expired session.
+
+### Components
+
+- `ContactSheet`: the list of items, one per row: checkbox, picture, then details and actions. Needs `ItemActions` on the page, and `SelectionBar` before it.
+- `SelectionBar`: always visible above the list and while scrolling, greyed out until something is selected. **Select all**, Approve, Stop sharing, Download, Delete, only showing what makes sense for the list.
+- `ItemActions`: the forms that carry out these actions, for one or several items.
+- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top), `UploadForm` (shots left, drop zone), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `Thumbnail`, `EventSection`, `NewPasswordField`, `ResendConfirmationButton`, `ErrorAlert`, `Notice`, `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
+- `Web/Display` words the responses, as extension members: dates, `IsViewable`, addresses of files.
+
+JavaScript is limited to three small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews) and `upload.js` (checks size and number of files, prevents sending twice). For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
+
+### Look
+
+Minimal, elegant and responsive, as the owner asked: black and white with a single accent, `--film`, the orange of the dates printed on film. Geist for text, Geist Mono for stamps and counters. Items look like frames of a contact sheet. Light and dark follow the system, except for the viewer, which is always dark. Texts are short, friendly and sometimes about film, like "Your film is still blank".
+
+- **Bootstrap is version 6 (`6.0.0-alpha.2`)**, which differs from 5: `dropdown` is `menu`, `modal` is `dialog`, `btn btn-primary` is `btn-solid theme-primary`, `text-muted` is `fg-3`. Check <https://getbootstrap.com/docs/6.0/> rather than memory. It needs Chrome or Edge 138, Safari 26 or Firefox 147.
+- Its styles are in CSS layers, so `wwwroot/app.css` wins without `!important`. Prefer its classes to adding new ones.
+- Libraries are listed in `libman.json` and committed in `wwwroot/lib`. Never edit them there.
+- Keep it accessible: labels on icon buttons, focus outlines, the title focused after each navigation, `prefers-reduced-motion`. Check phone and desktop sizes, light and dark, as an admin and as a guest.
+
+## 9. Settings and Docker
+
+In environment variables, `Email:Host` is written `Email__Host`.
+
+| Setting | For | Development | Production |
+| --- | --- | --- | --- |
+| `ConnectionStrings:Disposito` | API, migrations | Local database | Required |
+| `Jwt:SigningKey` | API | In `appsettings.Development.json` | Required, secret. Without it, requests fail |
+| `Jwt:AccessTokenLifetime`, `Audience`, `Issuer` | API | 1 hour, `disposito`, `disposito` | Same |
+| `Email:Host`, `SenderAddress`, `WebsiteUrl` | API | Mailpit, `no-reply@disposito.localhost`, `http://localhost:5145` | Required, or the API refuses to start |
+| `Email:Port`, `UseTls`, `SenderName` | API | 1025, false, Disposito | 587, true, Disposito |
+| `Email:Username`, `Password` | API | None | Those of the provider |
+| `Storage:RootPath` | API | `App_Data/items`, or `/items` in Docker | `/items` |
+| `Api:BaseUrl` | Web | `http://localhost:5037`, or `http://api:8080` in Docker | Required: the API as seen from the server of the website, not from the browser |
+
+`compose.yaml` runs six containers, all Linux:
+
+| Container | Image | Notes |
+| --- | --- | --- |
+| `api` | Built, .NET 11 on Ubuntu | Port 5037. Waits for the database, and for `migrations` to succeed |
+| `web` | Built, .NET 11 on Ubuntu | Port 5145 |
+| `database` | `postgres:18` | Port 5432 |
+| `mail` | `axllent/mailpit:v1.35` | Ports 1025 and 8025. Catches emails instead of sending them |
+| `migrations` | Built from Infrastructure | An EF Core bundle. Updates the tables, then exits, which is normal. If it fails, the API doesn't start: see its logs |
+| `storage` | `ubuntu:26.04` | Only holds the volume and hands it to user 1654, which the API runs as. The API reads and writes `/items` directly |
+
+- Volumes: `database-data`, `storage-data`, and `api-keys-data` and `web-keys-data` for the data protection keys. Without the keys, sent links stop working and everyone is logged out.
+- Ports are open to this computer only. The containers run in Development mode, with passwords for local use.
+- Dockerfiles are built from the root, and copy projects one by one. `.dockerignore` lets through only `src`, `Directory.Packages.props` and `dotnet-tools.json`. The website's restore needs `-p:RequiresAspNetWebAssets=true`, or `blazor.web.js` is missing.
+- Rebuild `api` and `web` together when a contract changes.
+
+## 10. Conventions
+
+- **CSharpier decides the formatting** of C# and project files. Razor, CSS and JavaScript are formatted by hand, like the files around: 4 spaces for Razor, 2 for CSS and JavaScript, which has no semicolons.
+- **Alphabetical order** for properties, parameters of constructors and records, methods, endpoints, registrations and constants. Public members come before private ones, and navigation properties last. Constants of `Errors` and methods of `ApiClient` are grouped by feature first.
+- Use what the code does already: primary constructors, namespaces without braces, `[]` for collections, `is null`, early returns instead of `else`, `extension` blocks, private fields as `_name`, `@event` for events.
+- Names don't end in `Async`, except in repositories and `CommitAsync`. The last parameter is `CancellationToken ct`, passed on everywhere.
+- Booleans start with `Is`, `Has` or `Can`. Ids are named in full in contracts (`EventId`), and points in time end in `Utc`.
+- **Comments say why, never what**, in plain sentences. Interfaces of agents and repositories have a `<summary>`. In services, only what the name doesn't tell.
+- Responses are records. Requests are classes with `required` properties. A request that both creates and updates is an `Upsert...Request`.
+- Mappers are written by hand in `Application/Mappers`, name every argument and only convert. Services return contracts, never entities, and lists as `IEnumerable<T>` ending in `.ToList()`.
+- Endpoints have the name of the service method they call, say where each parameter comes from, and list every status in the return type, as the API documentation is made from it. When there are too many, `JsonHttpResult` with `(int)error.Type` is used.
+- Package versions are in `Directory.Packages.props`, and projects reference them without one. It also pins two transitive packages: one for a vulnerability, one to align versions. Prefer official images and packages.
+- Never write down a real password or key. Outside of development they come from environment variables.
+
+## 11. Adding a feature
+
+Look at the closest existing feature first, usually events, and do it the same way, in this order:
+
+| Step | Where |
+| --- | --- |
+| 1. Entity, without attributes | `Domain/Entities/Thing.cs`, from `AuditableBaseEntity`. If it can be saved without a logged in user, from `BaseEntity` |
+| 2. Table | `Infrastructure/Persistence/Configurations/ThingConfiguration.cs`, from `BaseEntityConfiguration<Thing>`. It is found by itself and makes the entity part of the database: there is no `DbSet` |
+| 3. Migration | See [Commands](#4-commands). Read it, above all if it drops something. Never edit one that was applied |
+| 4. Contracts | `SharedKernel/Contracts/Things` |
+| 5. Errors | A code in `Errors.cs`, and its sentence in `ErrorMessages.cs` |
+| 6. Mappers | `Application/Mappers/ThingMappers.cs` |
+| 7. Service | `Application/Services/Interfaces/IThingService.cs`, `Application/Services/ThingService.cs`, and `ApplicationDependencyResolver` |
+| 8. Endpoints | `API/Routes/ThingsEndpoints.cs`, mapped in `Program.cs` on the group with the validation filter |
+| 9. Website | Methods in `ApiClient.cs`, a page in `Web/Components/Pages`, and new namespaces in `_Imports.razor` |
+
+An endpoint and a page look like this:
+
+```csharp
+private static async Task<
+    Results<Ok<Result<EventResponse>>, NotFound<Result<EventResponse>>>
+> GetEvent([FromRoute] int eventId, [FromServices] IEventService eventService, CancellationToken ct)
+{
+    var result = await eventService.GetEvent(eventId, ct);
+
+    return result switch
+    {
+        EventResponse => TypedResults.Ok(result),
+        Error => TypedResults.NotFound(result),
+    };
+}
+```
+
+```csharp
+switch (await Api.ListEvents(HttpContext.RequestAborted))
+{
+    case List<EventResponse> events:
+        _events = events;
+        break;
+    case ApiError error:
+        _error = error;
+        break;
+}
+```
+
+- **New agent:** interface and options in `Domain/Architecture/Thing`, worded after what the application needs and without types of a package. Implementation in Infrastructure, or API if it needs the request.
+- **Query that a specification can't do:** `IThingRepository : IRepository<Thing>` in Domain, and an internal `ThingRepository : Repository<Thing>` in Infrastructure, registered as scoped.
+- **New role:** `Domain/Constants/Roles.cs`, `Web/Authentication/Roles.cs`, a policy, and `RoleConfiguration` with a migration. Never let a request choose the role of a new account.
+- **New project:** also in `Disposito.slnx`, and in the Dockerfile of whatever uses it. New scripts are listed in `Disposito.slnx` too.
+
+## 12. Testing
+
+**There are no automated tests.** Changes are tried on a throwaway copy of the application, with its own name, ports and volumes, which can run next to the owner's. Put this in a file outside the repository, `override.yaml` here:
+
+```yaml
+services:
+  api:
+    environment:
+      Email__WebsiteUrl: http://localhost:15145
+    ports: !override ["127.0.0.1:15037:8080"]
+  web:
+    ports: !override ["127.0.0.1:15145:8080"]
+  database:
+    ports: !override ["127.0.0.1:15432:5432"]
+  mail:
+    ports: !override ["127.0.0.1:11025:1025", "127.0.0.1:18025:8025"]
+```
+
+```shell
+docker compose -p dtest -f compose.yaml -f <path>/override.yaml up -d --build
+docker compose -p dtest -f compose.yaml -f <path>/override.yaml down -v --rmi local
+```
+
+Always pass `-p dtest`: without it, these commands act on the owner's containers, and `down -v` deletes their data.
+
+- Get the link of an email from Mailpit: `GET /api/v1/search?query=to:someone@example.com` gives the `ID`, then `/view/{ID}.txt` the text.
+- For an admin: sign up, confirm, run `create-admin.sql` with `docker compose -p dtest exec -T database psql ...`, then log in.
+- Try each rule as nobody, a guest, another guest, an admin, and an admin acting as guest. For pages, use a real browser.
+- In Git Bash, `/items` is turned into a Windows path: put `MSYS_NO_PATHCONV=1` before the docker command.
+
+## 13. Decisions and their reasons
+
+| Decision | Why |
+| --- | --- |
+| Files on a volume shared with a plain Ubuntu container | The owner wanted something official and regular. MinIO is archived, and SeaweedFS was tried and replaced. Moving to S3 or Azure Blob only takes another `IStorageAgent` |
+| First admin through SQL, from an existing account | The owner preferred a script. A `seed-admin` command in the API was built, then dropped. The password never appears in the script or in git |
+| `POST /users/admins` refuses an email that has an account | Making an existing account an admin has to be done on purpose, with `PUT /users/{id}/admin` |
+| Admins keep the `User` role | They want to upload too. An earlier version replaced the role, which was wrong |
+| Approved items are for all users | There was a first idea of people subscribing to events, which the owner dropped |
+| Uploaders see their own items before approval | Asked for by the owner, unlike a real disposable camera |
+| Items in a list and not a grid, with details and actions in each row | There is too much information for cards, and nobody should have to open an item to act on it |
+| No "approve all" button | Selecting all, then approving, does the same. Approving doesn't ask for confirmation as it can be undone. Deleting does |
+| One endpoint for one or many items, with `POST` | The single ones were redundant and removed. The ids go in the body, as an address is limited to about 8 KB, and a body on `GET` or `DELETE` isn't reliable |
+| No thumbnails | Turned down by the owner. If it ever comes back: Magick.NET, as it reads HEIC, for pictures only, with the name derived from the original |
+| `migrations` container | Running the application needs Docker only, and the API never changes the tables |
+| `Disposito.Contract` became `SharedKernel` | It also holds constants, next to `Contracts` |
+| Token inside an encrypted cookie | Scripts can't steal it, and its content stays private |
+| Login blocked until the email is confirmed | Simplest and safest rule, although guests have to open an email before their first photo |
+| MailKit, and Mailpit for development | Microsoft advises against `SmtpClient`. MailKit is used in production too, Mailpit isn't |
+| A session check on every request | Tokens used to work for up to an hour after a password change or deletion |
+
+**History:** projects, `Result`, entities and persistence (8 to 17 December 2026), authentication and events (22 and 23), Docker, items, users, viewing and approval (23 to 25), then on 25 December the website, both roles, seeding, selection and zip, SharedKernel and the migrations container. Emails and passwords came on 26 and 27 December.
+
+**Related repositories of the owner:** `ihsaro/skills` has the skill `setup-clean-dotnet-application`, which creates new solutions with this architecture and doesn't follow later changes made here. `ihsaro/ihsaro.github.io` is their website, for which an article about Disposito was written.
+
+## 14. Known limits
+
+Known, and left as they are until the owner asks for more. Mention them when they matter.
+
+**Before going to production**
+
+- `compose.yaml` only has development settings: Development mode, the signing key that is in git, `postgres` as password, no HTTPS, no restart policy, no backups. The plan that was put off: `compose.yaml` for what is shared, `compose.override.yaml` for development, and `compose.production.yaml` with Caddy for HTTPS, restarts and secrets from a `.env` file.
+- Nothing handles the headers of a reverse proxy yet. A proxy also has to accept uploads of 30 MB.
+- Everything has to run on one server: files and keys are in local volumes, and the limit on emails is in memory. A VPS suits it. Back up the database and the files together, as each is useless without the other.
+- Nothing cleans up accounts that are never confirmed, and nothing limits sign-ups or the space used by uploads.
+- Not tested: links expiring after 1 or 24 hours, and a real SMTP provider with TLS.
+
+**Behaviour**
+
+- Phone videos are often larger than the 30 MB that a request can hold.
+- Lists load pictures in their original size, one by one while scrolling, and have no pages. This is slow for big events on mobile data.
+- HEIC, HEIF, 3GP, MKV and AVI can't be shown by all browsers, so they appear as an icon and can only be downloaded.
+- Several uploads at the same moment can exceed the shots per person.
+- If the API stops between saving a file and its reference, the file stays behind unused.
+- Logins last 1 hour. The email of an account can't be changed.
+- "Today" is the day of the server, which is UTC in Docker.
+- After confirming their email, people land on the list of events, and not on the event whose link they first opened.
+- Emails with characters other than letters, digits and `-._@+`, such as an apostrophe, are refused by Identity.
+- `null` as an email in the authentication requests gives a 500, as they have no validation. The website never sends it.
+- If someone else deletes an item while its page is open, deleting it there shows a general error page.
+- On phones 320 px wide, the menu makes the pages of admins slightly too wide.
