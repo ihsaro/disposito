@@ -20,8 +20,5 @@ document.addEventListener('click', ({ target }) => {
   dialog.querySelector('[data-confirm-preview]').replaceChildren(...thumbnails)
 })
 
-// Closes the dialog without waiting for it to fade out. Updating the page in place before that is
-// over would leave it impossible to click on anything.
-document.addEventListener('submit', ({ target }) => {
-  if (target.matches('dialog form[data-enhance]')) target.closest('dialog').close()
-})
+// Stays open until the page is updated in place, which leaves it alone as it is permanent.
+Blazor.addEventListener('enhancednavigationend', () => document.querySelector('dialog[open]')?.close())

@@ -23,17 +23,3 @@ document.addEventListener('change', ({ target }) => {
 
   target.reportValidity()
 })
-
-// Uploads can take a while, during which a second click would send everything again.
-document.addEventListener('submit', event => {
-  const form = event.target
-  if (!form.querySelector(inputSelector)) return
-
-  if (form.ariaBusy === 'true') {
-    event.preventDefault()
-    return
-  }
-
-  form.ariaBusy = 'true'
-  event.submitter.textContent = 'Uploading…'
-})

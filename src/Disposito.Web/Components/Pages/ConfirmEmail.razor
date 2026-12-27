@@ -37,7 +37,10 @@
             HttpContext.RequestAborted
         );
 
-        if (_error is null)
-            Navigation.NavigateTo($"/login?notice={Login.EmailConfirmed}");
+        if (_error is not null)
+            return;
+
+        HttpContext.ShowToast("Your email is confirmed. You can log in now.");
+        Navigation.NavigateTo("/login");
     }
 }

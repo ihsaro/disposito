@@ -18,9 +18,12 @@ const update = () => {
   all.indeterminate = selected.length > 0 && !all.checked
   find('count').textContent = selected.length > 0 ? `${selected.length} selected` : 'Select all'
 
+  // Stays disabled while the form it belongs to is being handled.
+  const isBusy = button => 'busy' in button.dataset
+
   const download = find('download')
   download.value = itemIds
-  download.disabled = selected.length === 0
+  download.disabled = isBusy(download) || selected.length === 0
 
   // The others are only there if the page has items for them, and enabled if the selection has any.
   // Guests can select the photos of others too, but only delete their own ones.
@@ -34,13 +37,13 @@ const update = () => {
   const approve = find('approve')
   if (approve) {
     approve.value = itemIds
-    approve.disabled = selected.every(isApproved)
+    approve.disabled = isBusy(approve) || selected.every(isApproved)
   }
 
   const revoke = find('revoke')
   if (revoke) {
     revoke.value = itemIds
-    revoke.disabled = !selected.some(isApproved)
+    revoke.disabled = isBusy(revoke) || !selected.some(isApproved)
   }
 }
 
@@ -73,4 +76,5 @@ document.addEventListener('click', event => {
 
 // Updating the page in place reuses its boxes for other items, which nobody checked.
 Blazor.addEventListener('enhancedload', () => checkAll(false))
+document.addEventListener('released', update)
 update()

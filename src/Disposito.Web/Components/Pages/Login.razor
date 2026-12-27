@@ -6,10 +6,6 @@
 
 <div class="narrow">
     <h1>Log in</h1>
-    @if (_notice is not null && _error is null)
-    {
-        <Notice>@_notice</Notice>
-    }
     <ErrorAlert Error="_error" />
     @if (_error?.Status == HttpStatusCode.Forbidden)
     {
@@ -37,10 +33,6 @@
 </div>
 
 @code {
-    // What just happened on the page sending the user here.
-    public const string EmailConfirmed = "email-confirmed";
-    public const string PasswordSaved = "password-saved";
-
     private ApiError? _error;
 
     [CascadingParameter]
@@ -50,17 +42,7 @@
     private CredentialsForm? Form { get; set; }
 
     [SupplyParameterFromQuery]
-    private string? Notice { get; set; }
-
-    [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
-
-    private string? _notice => Notice switch
-    {
-        EmailConfirmed => "Your email is confirmed. You can log in now.",
-        PasswordSaved => "Your password is saved. You can log in now.",
-        _ => null,
-    };
 
     protected override void OnInitialized() => Form ??= new CredentialsForm();
 
@@ -75,6 +57,7 @@
         {
             case LoginResponse login:
                 await HttpContext.StartSession(login.AccessToken);
+                HttpContext.ShowToast("You're logged in.");
                 Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl, "/events"));
                 break;
             case ApiError error:

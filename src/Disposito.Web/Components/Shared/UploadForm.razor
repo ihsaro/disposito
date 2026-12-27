@@ -23,7 +23,7 @@
                 <span class="fw-medium">Add photos and videos</span>
                 <span class="fg-3 fs-sm" data-upload-summary="@Hint">@Hint</span>
             </label>
-            <button type="submit" class="btn-solid theme-inverse">Upload</button>
+            <button type="submit" class="btn-solid theme-inverse"><span class="when-idle">Upload</span><span class="when-busy">Uploading…</span></button>
         </EditForm>
     }
 
@@ -59,7 +59,10 @@
             ? await Api.UploadItems(Event.EventId, Files, HttpContext.RequestAborted)
             : new ApiError(ErrorMessages.Describe([Errors.NoItemUploaded]), HttpStatusCode.BadRequest);
 
-        if (_error is null)
-            Navigation.NavigateTo($"/events/{Event.EventId}?view={ItemView.Mine}");
+        if (_error is not null)
+            return;
+
+        HttpContext.ShowToast("Uploaded. Now waiting for an admin to approve.");
+        Navigation.NavigateTo($"/events/{Event.EventId}?view={ItemView.Mine}");
     }
 }

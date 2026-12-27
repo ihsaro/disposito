@@ -46,6 +46,7 @@
         switch (result)
         {
             case UserResponse:
+                HttpContext.ShowToast("Admin created. Their invitation is on its way.");
                 Navigation.NavigateTo("/users");
                 break;
             case ApiError error:

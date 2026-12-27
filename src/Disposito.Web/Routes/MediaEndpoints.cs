@@ -52,6 +52,9 @@ public static class MediaEndpoints
             context.RequestAborted
         );
 
+        if (response.IsSuccessStatusCode)
+            context.ShowToast("Your download has started.");
+
         await Forward(response, context);
     }
 

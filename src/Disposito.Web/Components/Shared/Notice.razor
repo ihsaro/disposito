@@ -1,9 +1,0 @@
-@* Tells that something worked, mostly after being sent to another page. *@
-<div class="alert theme-success" role="status">
-    <p>@ChildContent</p>
-</div>
-
-@code {
-    [Parameter, EditorRequired]
-    public RenderFragment? ChildContent { get; set; }
-}

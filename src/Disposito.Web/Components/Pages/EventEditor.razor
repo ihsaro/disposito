@@ -106,8 +106,11 @@
     {
         _error = await Api.DeleteEvent(EventId!.Value, HttpContext.RequestAborted);
 
-        if (_error is null)
-            Navigation.NavigateTo("/events");
+        if (_error is not null)
+            return;
+
+        HttpContext.ShowToast("Event deleted.");
+        Navigation.NavigateTo("/events");
     }
 
     private async Task Save()
@@ -122,6 +125,7 @@
         switch (result)
         {
             case EventResponse @event:
+                HttpContext.ShowToast(EventId is null ? "Event created." : "Changes saved.");
                 Navigation.NavigateTo($"/events/{@event.EventId}");
                 break;
             case ApiError error:

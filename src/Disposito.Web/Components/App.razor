@@ -10,14 +10,19 @@
     <link rel="stylesheet" href="@Assets["lib/bootstrap-icons/font/bootstrap-icons.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="icon" type="image/svg+xml" href="@Assets["favicon.svg"]" />
+    @* Lets the scripts import each other, as the names of the files change along with their content. *@
+    <ImportMap />
     <HeadOutlet />
 </head>
 
 <body>
     <Routes />
+    <ToastArea />
     <script type="module" src="@Assets["lib/bootstrap/dist/js/bootstrap.bundle.min.js"]"></script>
+    <script type="module" src="@Assets["js/busy.js"]"></script>
     <script type="module" src="@Assets["js/confirm.js"]"></script>
     <script type="module" src="@Assets["js/selection.js"]"></script>
+    <script type="module" src="@Assets["js/toast.js"]"></script>
     <script type="module" src="@Assets["js/upload.js"]"></script>
     @* Only makes links and forms update the page in place: nothing is interactive, so it never connects to the server. *@
     <script src="@Assets["_framework/blazor.web.js"]"></script>

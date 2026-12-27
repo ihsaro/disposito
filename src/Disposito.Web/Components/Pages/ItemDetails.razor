@@ -144,8 +144,11 @@
     {
         _error = await Api.DeleteItems([ItemId], HttpContext.RequestAborted);
 
-        if (_error is null)
-            LeaveItem();
+        if (_error is not null)
+            return;
+
+        HttpContext.ShowToast("Deleted.");
+        LeaveItem();
     }
 
     private async Task ToggleApproval()
@@ -159,6 +162,8 @@
 
         if (_error is not null)
             return;
+
+        HttpContext.ShowToast(_item.IsApproved ? "No longer shared." : "Approved.");
 
         // Reviewing goes on with the next item, for them not to be opened one by one.
         if (isReview)

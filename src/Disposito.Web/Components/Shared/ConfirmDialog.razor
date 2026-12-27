@@ -1,5 +1,5 @@
 @* Asks for a confirmation before submitting a form, once opened by a button targeting its id. *@
-<dialog class="dialog confirm" id="@Id" aria-labelledby="@($"{Id}-title")">
+<dialog class="dialog confirm" id="@Id" aria-labelledby="@($"{Id}-title")" data-permanent="@IsInPlace">
     <div class="dialog-header">
         <h2 class="dialog-title" id="@($"{Id}-title")">@Title</h2>
     </div>

@@ -56,5 +56,9 @@ else
             HttpContext.RequestAborted
         );
         _isSent = _error is null;
+
+        // Must not tell whether there is an account, just like the page.
+        if (_isSent)
+            HttpContext.ShowToast("Request sent. Check your email.");
     }
 }

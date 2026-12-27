@@ -52,17 +52,20 @@ public static class Session
         /// Makes the user act with another of its roles until the session ends, doing nothing if the
         /// user does not have that role
         /// </summary>
-        public async Task SwitchRole(string role)
+        /// <returns>Boolean if the user now acts with that role or not</returns>
+        public async Task<bool> SwitchRole(string role)
         {
             var session = await context.AuthenticateAsync();
 
             if (session.Principal?.HasClaim(AssignedRoleClaim, role) is not true)
-                return;
+                return false;
 
             var claims = session.Principal.Claims.Where(x => x.Type != RoleClaim);
 
             // Keeps the access token, and the session ending along with it.
             await context.SignInAsync(CreateUser(claims, role), session.Properties);
+
+            return true;
         }
     }
 

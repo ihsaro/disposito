@@ -62,6 +62,7 @@ else
         switch (result)
         {
             case UserResponse:
+                HttpContext.ShowToast("Account created.");
                 _isRegistered = true;
                 break;
             case ApiError error:

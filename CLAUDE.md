@@ -282,10 +282,12 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 
 - **Static server side rendering only**, as the owner asked: no `@rendermode`, no `@onclick`, no state between requests. `@code` runs from scratch each time, also when a form is sent. `blazor.web.js` only updates the page in place when following links, and for forms with `data-enhance`.
 - Pages get `HttpContext` as a cascading parameter, and pass `HttpContext.RequestAborted` to `ApiClient`, which has one method per endpoint and returns `ApiResult<T>`, or `ApiError?` when there is nothing else to get.
-- After a success, go to a page with `NavigateTo`, so that reloading doesn't send the form again. Neither `NavigateTo` nor `NotFound` stops the method: `return` if there is more after it.
+- After a success, call `HttpContext.ShowToast` with a short sentence, then go to a page with `NavigateTo`, so that reloading doesn't send the form again. Every operation has a toast, and errors are shown by `ErrorAlert` instead. Neither `NavigateTo` nor `NotFound` stops the method: `return` if there is more after it.
 - Each form has its own name. Use an `EditForm`, or a `<form method="post" @formname @onsubmit>` with an `<AntiforgeryToken />`. The form has to be rendered again for its handler to run, which is why `ItemActions` is on the page even without items, and the dialogs to make and revoke an admin whatever the role.
 - Addresses from a link or a form go through `LocalUrl.OrDefault` before being opened.
 - Hiding a button protects nothing: the API has to refuse it as well.
+- **Buttons are disabled while their form is being handled**, by `busy.js` and for every form, without anything to add to a new one. All the buttons of the form are, as they would interfere with each other, and the one that was clicked gets a spinner before its text, in place of its icon if it has one. They are enabled again when the page is updated or left, when the download starts, when the user stops waiting, or when the server can't be reached. `data-busy` marks the ones it disabled, and is `clicked` for the one with the spinner, which is only made of CSS: Blazor could mistake an element for the icon while updating the page.
+- **Toasts** go through the cookie `disposito-toast`, which `toast.js` shows and removes. It can be read by scripts, so it must never hold anything private. It lasts a minute at most.
 
 ### Session
 
@@ -298,7 +300,7 @@ The cookie is not the JWT itself, which is inside as the token `access_token`. T
 | Address | Who | What |
 | --- | --- | --- |
 | `/` | Anyone | Landing page. Goes to `/events` if logged in |
-| `/register`, `/login`, `/forgot-password`, `/resend-confirmation` | Anyone | Account forms. `/login` shows a notice for `?notice=email-confirmed` or `password-saved` |
+| `/register`, `/login`, `/forgot-password`, `/resend-confirmation` | Anyone | Account forms. |
 | `/confirm-email`, `/reset-password` | Anyone | Opened from emails, with `userId` and `token` |
 | `/change-password` | Logged in | Keeps the session and the active role |
 | `/events` | Logged in | Happening now, Coming up, Past |
@@ -315,10 +317,10 @@ Not pages: `POST /role` switches role. `GET /media/{id}` and `/media/{id}/downlo
 - `ContactSheet`: the list of items, one per row: checkbox, picture, then details and actions. Needs `ItemActions` on the page, and `SelectionBar` before it.
 - `SelectionBar`: always visible above the list and while scrolling, greyed out until something is selected. **Select all**, Approve, Stop sharing, Download, Delete, only showing what makes sense for the list.
 - `ItemActions`: the forms that carry out these actions, for one or several items.
-- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top), `UploadForm` (shots left, drop zone), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `Thumbnail`, `EventSection`, `NewPasswordField`, `ResendConfirmationButton`, `ErrorAlert`, `Notice`, `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
+- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top, which makes it `data-permanent`, as an open dialog that Blazor updates would leave the page impossible to click on), `UploadForm` (shots left, drop zone), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `Thumbnail`, `EventSection`, `NewPasswordField`, `ResendConfirmationButton`, `ErrorAlert`, `ToastArea` (in `App.razor`), `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
 - `Web/Display` words the responses, as extension members: dates, `IsViewable`, addresses of files.
 
-JavaScript is limited to three small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews) and `upload.js` (checks size and number of files, prevents sending twice). For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
+JavaScript is limited to five small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews, and closes it once done), `upload.js` (checks size and number of files), `busy.js` (disables buttons, and marks the one to show a spinner in) and `toast.js`. They can import each other and Bootstrap, thanks to the `ImportMap` in `App.razor`: without it, Bootstrap would be loaded twice, as the names of the files change with their content, and handle each click twice. For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
 
 ### Look
 
@@ -473,6 +475,8 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | `Disposito.Contract` became `SharedKernel` | It also holds constants, next to `Contracts` |
 | Token inside an encrypted cookie | Scripts can't steal it, and its content stays private |
 | Login blocked until the email is confirmed | Simplest and safest rule, although guests have to open an email before their first photo |
+| Toasts through a cookie, and not `TempData` | `TempData` only works in pages, while switching role and downloading a zip are endpoints, and a download opens no page at all. The same cookie tells `busy.js` that a download has started |
+| Toasts replaced the notices of the login and change password pages | The owner asked for a toast after every operation, and both would say the same |
 | MailKit, and Mailpit for development | Microsoft advises against `SmtpClient`. MailKit is used in production too, Mailpit isn't |
 | A session check on every request | Tokens used to work for up to an hour after a password change or deletion. Revoking admin rights relies on it too |
 
@@ -506,4 +510,5 @@ Known, and left as they are until the owner asks for more. Mention them when the
 - Emails with characters other than letters, digits and `-._@+`, such as an apostrophe, are refused by Identity.
 - `null` as an email in the authentication requests gives a 500, as they have no validation. The website never sends it.
 - If someone else deletes an item while its page is open, deleting it there shows a general error page.
-- On phones 320 px wide, the menu makes the pages of admins slightly too wide.
+- On phones 320 px wide, the menu makes the pages of admins slightly too wide. A long email does the same to the page of an item, for admins.
+- **Download** on a single item is a link that the browser handles by itself, so it is neither disabled nor followed by a toast.

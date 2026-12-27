@@ -9,7 +9,7 @@
 </form>
 
 @* Not enhanced, for the browser to save the file it gets while staying on the page. *@
-<form id="@DownloadForm" method="post" action="@($"/media/download?returnUrl={Uri.EscapeDataString(ReturnUrl)}")">
+<form id="@DownloadForm" method="post" action="@($"/media/download?returnUrl={Uri.EscapeDataString(ReturnUrl)}")" data-download>
     <AntiforgeryToken />
 </form>
 
@@ -50,21 +50,23 @@
         var ct = HttpContext.RequestAborted;
 
         // Only the button that was clicked is part of the form.
-        Leave(
-            ApprovedItemIds is null
-                ? await Api.RevokeItemApprovals(ItemIds.Read(RevokedItemIds), ct)
-                : await Api.ApproveItems(ItemIds.Read(ApprovedItemIds), ct)
-        );
+        if (ApprovedItemIds is null)
+            Leave(await Api.RevokeItemApprovals(ItemIds.Read(RevokedItemIds), ct), "No longer shared.");
+        else
+            Leave(await Api.ApproveItems(ItemIds.Read(ApprovedItemIds), ct), "Approved.");
     }
 
     private async Task Delete() =>
-        Leave(await Api.DeleteItems(ItemIds.Read(DeletedItemIds), HttpContext.RequestAborted));
+        Leave(await Api.DeleteItems(ItemIds.Read(DeletedItemIds), HttpContext.RequestAborted), "Deleted.");
 
-    private void Leave(ApiError? error)
+    private void Leave(ApiError? error, string success)
     {
         _error = error;
 
-        if (error is null)
-            Navigation.NavigateTo(ReturnUrl);
+        if (error is not null)
+            return;
+
+        HttpContext.ShowToast(success);
+        Navigation.NavigateTo(ReturnUrl);
     }
 }

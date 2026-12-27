@@ -20,7 +20,10 @@ public static class SessionEndpoints
         HttpContext context
     )
     {
-        await context.SwitchRole(role);
+        if (await context.SwitchRole(role))
+            context.ShowToast(
+                role == Roles.Admin ? "You're here as an admin now." : "You're here as a guest now."
+            );
 
         return TypedResults.LocalRedirect(LocalUrl.OrDefault(returnUrl, "/events"));
     }

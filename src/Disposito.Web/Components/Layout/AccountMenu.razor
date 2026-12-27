@@ -43,6 +43,7 @@
     private async Task LogOut()
     {
         await HttpContext.SignOutAsync();
+        HttpContext.ShowToast("You're logged out.");
         Navigation.NavigateTo("/");
     }
 }

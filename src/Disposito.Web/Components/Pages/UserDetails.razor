@@ -106,27 +106,31 @@
             _events = events.ToDictionary(x => x.EventId, x => x.Name);
     }
 
-    private async Task Delete()
-    {
-        _error = await Api.DeleteUser(UserId, HttpContext.RequestAborted);
+    private async Task Delete() =>
+        Leave(await Api.DeleteUser(UserId, HttpContext.RequestAborted), "/users", "Account deleted.");
 
-        if (_error is null)
-            Navigation.NavigateTo("/users");
+    private void Leave(ApiError? error, string url, string success)
+    {
+        _error = error;
+
+        if (error is not null)
+            return;
+
+        HttpContext.ShowToast(success);
+        Navigation.NavigateTo(url);
     }
 
-    private async Task MakeAdmin()
-    {
-        _error = await Api.MakeAdmin(UserId, HttpContext.RequestAborted);
+    private async Task MakeAdmin() =>
+        Leave(
+            await Api.MakeAdmin(UserId, HttpContext.RequestAborted),
+            $"/users/{UserId}",
+            "They're an admin, starting with their next login."
+        );
 
-        if (_error is null)
-            Navigation.NavigateTo($"/users/{UserId}");
-    }
-
-    private async Task RevokeAdmin()
-    {
-        _error = await Api.RevokeAdmin(UserId, HttpContext.RequestAborted);
-
-        if (_error is null)
-            Navigation.NavigateTo($"/users/{UserId}");
-    }
+    private async Task RevokeAdmin() =>
+        Leave(
+            await Api.RevokeAdmin(UserId, HttpContext.RequestAborted),
+            $"/users/{UserId}",
+            "Admin rights revoked."
+        );
 }
