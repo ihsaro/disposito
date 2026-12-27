@@ -1,3 +1,8 @@
 namespace Disposito.Domain.Architecture.Identity;
 
-public record UserAccount(string EmailAddress, IReadOnlyList<string> Roles, int UserId);
+public record UserAccount(
+    string EmailAddress,
+    bool IsEmailConfirmed,
+    IReadOnlyList<string> Roles,
+    int UserId
+);

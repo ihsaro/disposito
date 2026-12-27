@@ -5,13 +5,14 @@ Disposito is a digital disposable camera for events such as weddings, parties an
 - **Guests** sign up, then upload photos and videos to an event. They see their own uploads and everything that has been shared. An event can limit how many shots each person gets, just like a real disposable camera.
 - **Admins** create the events, decide which uploads are shared, and manage the accounts. They are guests too: they can switch to guest at any time to upload their own photos.
 
-It runs as five containers:
+It runs as six containers:
 
 | Container | What it does |
 | --- | --- |
 | `web` | The website, made with Blazor |
 | `api` | The API behind it, made with ASP.NET Core |
 | `database` | PostgreSQL, for the accounts, the events and the details of each upload |
+| `mail` | Mailpit, which catches the emails of the application instead of sending them |
 | `migrations` | Creates the tables of the database or updates them, then stops |
 | `storage` | The uploaded photos and videos |
 
@@ -53,6 +54,7 @@ The first time takes a few minutes, as Docker has to download everything. The ta
 | What | Where |
 | --- | --- |
 | Website | <http://localhost:5145> |
+| Emails sent by the application, whatever their address | <http://localhost:8025> |
 | API documentation | <http://localhost:5037/scalar> |
 | Database | `localhost:5432`, database `disposito`, user and password `postgres` |
 
@@ -72,9 +74,11 @@ There is nothing to see yet. Next, [create an admin](#creating-an-admin), who ca
 
 Everyone who signs up is a guest. The first admin is made with a script, [`scripts/create-admin.sql`](scripts/create-admin.sql), from an account that already exists.
 
-1. Sign up on <http://localhost:5145/register>.
+1. Sign up on <http://localhost:5145/register>. The email doesn't have to exist, as nothing is really sent.
 
-2. Run the script, with the email of that account instead of `admin@example.com`.
+2. Open the email that was caught on <http://localhost:8025>, and confirm it with its link.
+
+3. Run the script, with the email of that account instead of `admin@example.com`.
 
    Windows (PowerShell):
 
@@ -88,16 +92,13 @@ Everyone who signs up is a guest. The first admin is made with a script, [`scrip
    docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com < scripts/create-admin.sql
    ```
 
-   It worked if the output contains `"admin@example.com" is now an admin.` If no account has that email, the script fails and changes nothing.
+   It worked if the output contains `"admin@example.com" is now an admin.` If no account has that email, or if it isn't confirmed, the script fails and changes nothing.
 
-3. Log out and in again, as roles are only read when logging in.
+4. Log in. If you already were, log out first, as roles are only read when logging in.
 
 The account keeps its password, and can still be used as a guest.
 
-> [!IMPORTANT]
-> Only use an account you signed up with yourself. Emails are not verified, so someone else may know the password of an account that already exists.
-
-Admins can then create others on the website, without the script. On the **People** page, **New admin** creates a new account, and **Make admin** on the page of an existing account makes it an admin.
+Admins can then create others on the website, without the script. On the **People** page, **New admin** creates a new account and sends it a link to choose a password, and **Make admin** on the page of a confirmed account makes it an admin.
 
 ## Seeding test data
 

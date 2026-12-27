@@ -1,0 +1,43 @@
+@page "/confirm-email"
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Confirm your email · Disposito</PageTitle>
+
+<div class="narrow">
+    <h1>Confirm your email</h1>
+    <p class="fg-2">One last step, and your account is ready.</p>
+    <ErrorAlert Error="_error" />
+
+    @* Some mail scanners open every link, so opening this page must not confirm anything by itself. *@
+    <form method="post" @formname="confirm-email" @onsubmit="Confirm" class="vstack">
+        <AntiforgeryToken />
+        <button type="submit" class="btn-solid theme-inverse btn-lg">Confirm my email</button>
+    </form>
+
+    <p class="fg-3">Doesn't work? <a href="/resend-confirmation">Get a new link</a></p>
+</div>
+
+@code {
+    private ApiError? _error;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Token { get; set; }
+
+    [SupplyParameterFromQuery]
+    private int UserId { get; set; }
+
+    private async Task Confirm()
+    {
+        _error = await Api.ConfirmEmail(
+            new ConfirmEmailRequest { Token = Token ?? string.Empty, UserId = UserId },
+            HttpContext.RequestAborted
+        );
+
+        if (_error is null)
+            Navigation.NavigateTo($"/login?notice={Login.EmailConfirmed}");
+    }
+}

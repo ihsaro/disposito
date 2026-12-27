@@ -27,7 +27,7 @@ public static class UsersEndpoints
     }
 
     private static async Task<
-        Results<Created<Result<UserResponse>>, BadRequest<Result<UserResponse>>>
+        Results<Created<Result<UserResponse>>, JsonHttpResult<Result<UserResponse>>>
     > CreateAdmin(
         [FromBody] CreateAdminRequest request,
         [FromServices] IUserService userService,
@@ -39,7 +39,7 @@ public static class UsersEndpoints
         return result switch
         {
             UserResponse user => TypedResults.Created($"/users/{user.UserId}", result),
-            Error => TypedResults.BadRequest(result),
+            Error error => TypedResults.Json(result, statusCode: (int)error.Type),
         };
     }
 
@@ -96,7 +96,11 @@ public static class UsersEndpoints
     ) => TypedResults.Ok(await userService.ListUsers(ct));
 
     private static async Task<
-        Results<Ok<Result<UserResponse>>, NotFound<Result<UserResponse>>>
+        Results<
+            Ok<Result<UserResponse>>,
+            BadRequest<Result<UserResponse>>,
+            NotFound<Result<UserResponse>>
+        >
     > MakeAdmin(
         [FromRoute] int userId,
         [FromServices] IUserService userService,
@@ -108,7 +112,8 @@ public static class UsersEndpoints
         return result switch
         {
             UserResponse => TypedResults.Ok(result),
-            Error => TypedResults.NotFound(result),
+            Error { Type: ErrorType.NotFound } => TypedResults.NotFound(result),
+            Error => TypedResults.BadRequest(result),
         };
     }
 }

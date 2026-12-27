@@ -20,6 +20,7 @@ public class TokenAgent(IOptions<JwtOptions> jwtOptions) : ITokenAgent
         [
             new(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
             new(JwtRegisteredClaimNames.Email, user.EmailAddress),
+            new(Claims.SessionStamp, user.SessionStamp),
             .. user.Roles.Select(role => new Claim(Claims.Role, role)),
         ];
 

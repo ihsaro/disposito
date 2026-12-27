@@ -1,0 +1,60 @@
+@page "/resend-confirmation"
+@inject ApiClient Api
+
+@if (_isSent)
+{
+    <PageTitle>Check your email · Disposito</PageTitle>
+
+    <div class="narrow">
+        <h1>Check your email</h1>
+        <p class="fg-2">If <strong class="text-break">@Form!.EmailAddress</strong> still has to be confirmed, a new link is on its way. It works for 24 hours.</p>
+        <p class="fg-3">Nothing there? Look in your spam folder, or <a href="/resend-confirmation">try again</a> in a minute.</p>
+    </div>
+}
+else
+{
+    <PageTitle>Confirm your email · Disposito</PageTitle>
+
+    <div class="narrow">
+        <h1>Confirm your email</h1>
+        <p class="fg-2">Get a new link, if the one we sent doesn't work anymore.</p>
+        <ErrorAlert Error="_error" />
+
+        <EditForm Model="Form" FormName="@FormName" OnValidSubmit="Send" class="vstack gap-6">
+            <DataAnnotationsValidator />
+            <div class="form-field">
+                <label class="form-label" for="email">Email</label>
+                <InputText id="email" class="form-control" type="email" autocomplete="username" required @bind-Value="Form!.EmailAddress" />
+                <ValidationMessage For="() => Form!.EmailAddress" />
+            </div>
+            <button type="submit" class="btn-solid theme-inverse btn-lg">Send me a link</button>
+        </EditForm>
+
+        <p class="fg-3">Already confirmed? <a href="/login">Log in</a></p>
+    </div>
+}
+
+@code {
+    // Also submitted from other pages, through ResendConfirmationButton.
+    public const string FormName = "resend-confirmation";
+
+    private ApiError? _error;
+    private bool _isSent;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private EmailForm? Form { get; set; }
+
+    protected override void OnInitialized() => Form ??= new EmailForm();
+
+    private async Task Send()
+    {
+        _error = await Api.ResendConfirmation(
+            new ResendConfirmationRequest { EmailAddress = Form!.EmailAddress },
+            HttpContext.RequestAborted
+        );
+        _isSent = _error is null;
+    }
+}

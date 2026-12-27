@@ -11,6 +11,7 @@ public static class UserMappers
         {
             return new UserResponse(
                 EmailAddress: src.EmailAddress,
+                IsEmailConfirmed: src.IsEmailConfirmed,
                 Roles: src.Roles,
                 UserId: src.UserId
             );

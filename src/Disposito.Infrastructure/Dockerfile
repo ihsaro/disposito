@@ -21,7 +21,8 @@ COPY src/Disposito.SharedKernel/ src/Disposito.SharedKernel/
 # A program of its own holding every migration, for the image not to need the SDK or the code.
 RUN dotnet ef migrations bundle --project src/Disposito.Infrastructure --configuration Release --output /publish/migrations
 
-FROM mcr.microsoft.com/dotnet/runtime:11.0
+# Holds ASP.NET Core too, which the project needs for the accounts.
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /publish .
 

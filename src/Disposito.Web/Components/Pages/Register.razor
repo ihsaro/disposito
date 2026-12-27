@@ -2,23 +2,44 @@
 @inject ApiClient Api
 @inject NavigationManager Navigation
 
-<PageTitle>Create an account · Disposito</PageTitle>
+@if (_isRegistered)
+{
+    <PageTitle>Check your email · Disposito</PageTitle>
 
-<div class="narrow">
-    <h1>Create an account</h1>
-    <ErrorAlert Error="_error" />
+    <div class="narrow">
+        <h1>Check your email</h1>
+        <p class="fg-2">We sent a link to <strong class="text-break">@Form!.EmailAddress</strong>. Open it to confirm your email, and you can start taking pictures.</p>
+        <p class="fg-3">Nothing there? Look in your spam folder first.</p>
+        <ResendConfirmationButton EmailAddress="@Form.EmailAddress">Send it again</ResendConfirmationButton>
+    </div>
+}
+else
+{
+    <PageTitle>Create an account · Disposito</PageTitle>
 
-    <EditForm Model="Form" FormName="register" OnValidSubmit="SignUp" class="vstack gap-6">
-        <DataAnnotationsValidator />
-        <NewCredentialsFields Form="Form!" IsOwnAccount />
-        <button type="submit" class="btn-solid theme-inverse btn-lg">Create an account</button>
-    </EditForm>
+    <div class="narrow">
+        <h1>Create an account</h1>
+        <ErrorAlert Error="_error" />
 
-    <p class="fg-3">Already have one? <a href="@Navigation.GetUriWithQueryParameters("/login", new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl })">Log in</a></p>
-</div>
+        <EditForm Model="Form" FormName="register" OnValidSubmit="SignUp" class="vstack gap-6">
+            <DataAnnotationsValidator />
+            <div class="form-field">
+                <label class="form-label" for="email">Email</label>
+                <InputText id="email" class="form-control" type="email" autocomplete="username" required aria-describedby="email-help" @bind-Value="Form!.EmailAddress" />
+                <div id="email-help" class="form-text">We'll send you a link to confirm it.</div>
+                <ValidationMessage For="() => Form!.EmailAddress" />
+            </div>
+            <NewPasswordField @bind-Value="Form!.Password" />
+            <button type="submit" class="btn-solid theme-inverse btn-lg">Create an account</button>
+        </EditForm>
+
+        <p class="fg-3">Already have one? <a href="@Navigation.GetUriWithQueryParameters("/login", new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl })">Log in</a></p>
+    </div>
+}
 
 @code {
     private ApiError? _error;
+    private bool _isRegistered;
 
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
@@ -33,32 +54,20 @@
 
     private async Task SignUp()
     {
-        var ct = HttpContext.RequestAborted;
-        var registration = await Api.Register(
+        var result = await Api.Register(
             new RegisterRequest { EmailAddress = Form!.EmailAddress, Password = Form.Password },
-            ct
+            HttpContext.RequestAborted
         );
 
-        if (registration is ApiError registrationError)
+        switch (result)
         {
-            _error = registrationError;
-            Form.Password = string.Empty;
-            return;
+            case UserResponse:
+                _isRegistered = true;
+                break;
+            case ApiError error:
+                _error = error;
+                Form.Password = string.Empty;
+                break;
         }
-
-        var login = await Api.Login(
-            new LoginRequest { EmailAddress = Form.EmailAddress, Password = Form.Password },
-            ct
-        );
-
-        if (login is LoginResponse response)
-        {
-            await HttpContext.StartSession(response.AccessToken);
-            Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl, "/events"));
-            return;
-        }
-
-        // The account exists by now, so there is only the login left to be tried again.
-        Navigation.NavigateTo("/login");
     }
 }

@@ -17,6 +17,7 @@ using Disposito.SharedKernel.Contracts.Users;
 namespace Disposito.Application.Services;
 
 public class UserService(
+    IAccountEmailService accountEmailService,
     IApplicationDbContext db,
     IIdentityAgent identityAgent,
     IRepository<Item> itemRepository,
@@ -34,14 +35,16 @@ public class UserService(
 
         var result = await identityAgent.CreateUser(
             request.EmailAddress,
-            request.Password,
+            password: null,
             roles,
             ct
         );
 
         return result switch
         {
-            int userId => new UserResponse(request.EmailAddress, roles, userId),
+            int userId => await SendInvitation(
+                new UserResponse(request.EmailAddress, IsEmailConfirmed: false, roles, userId)
+            ),
             Error error => error,
         };
     }
@@ -101,6 +104,15 @@ public class UserService(
 
     public async Task<Result<UserResponse>> MakeAdmin(int userId, CancellationToken ct)
     {
+        var existing = await identityAgent.GetUser(userId, ct);
+
+        if (existing is Error notFound)
+            return notFound;
+
+        // Until then, anyone could have signed up with that email.
+        if (existing is UserAccount { IsEmailConfirmed: false })
+            return new Error(Errors.EmailNotConfirmed, ErrorType.BadRequest);
+
         var result = await identityAgent.AddRole(userId, Roles.Admin, ct);
 
         return result switch
@@ -115,4 +127,22 @@ public class UserService(
             new Specification<Item> { Criteria = x => x.CreatedBy == userId },
             ct
         );
+
+    private async Task<Result<UserResponse>> SendInvitation(UserResponse user)
+    {
+        // Without its email, nobody could use the account and its address would be taken. It is deleted
+        // if that fails, for the admin to try again, so none of this can be cancelled.
+        var result = await accountEmailService.SendInvitation(
+            user.EmailAddress,
+            user.UserId,
+            CancellationToken.None
+        );
+
+        if (result is not Error error)
+            return user;
+
+        await identityAgent.DeleteUser(user.UserId, CancellationToken.None);
+
+        return error;
+    }
 }

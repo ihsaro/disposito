@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Disposito.Domain.Architecture.Identity;
 using Disposito.Domain.Architecture.Identity.Interfaces;
 using Disposito.Domain.Architecture.Result;
@@ -19,7 +21,7 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
             return new Error(Errors.UserNotFound, ErrorType.NotFound);
 
         if (!await userManager.IsInRoleAsync(user, role))
-            ThrowIfRolesNotAdded([role], await userManager.AddToRoleAsync(user, role));
+            ThrowIfFailed($"add role '{role}'", await userManager.AddToRoleAsync(user, role));
 
         return await GetUser(userId, ct);
     }
@@ -47,14 +49,61 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
 
         await userManager.ResetAccessFailedCountAsync(user);
 
-        var roles = await userManager.GetRolesAsync(user);
+        // Only told to those who know the password, as it reveals that the account exists.
+        if (!user.EmailConfirmed)
+            return new Error(Errors.EmailNotConfirmed, ErrorType.Forbidden);
 
-        return new AuthenticatedUser(user.Email ?? emailAddress, [.. roles], user.Id);
+        return await ToAuthenticatedUser(user);
     }
+
+    public async Task<Result<AuthenticatedUser>> ChangePassword(
+        int userId,
+        string currentPassword,
+        string newPassword,
+        CancellationToken ct
+    )
+    {
+        var user = await GetIdentityUser(userId);
+
+        if (await userManager.IsLockedOutAsync(user))
+            return new Error(Errors.AccountLockedOut, ErrorType.BadRequest);
+
+        var changed = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+
+        if (HasError(changed, nameof(IdentityErrorDescriber.PasswordMismatch)))
+        {
+            // Counts towards the same lockout as logging in, so that the password cannot be guessed here.
+            await userManager.AccessFailedAsync(user);
+            return new Error(Errors.InvalidCurrentPassword, ErrorType.BadRequest);
+        }
+
+        if (!changed.Succeeded)
+            return ToError(changed);
+
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        return await ToAuthenticatedUser(user);
+    }
+
+    public async Task<Result> ConfirmEmail(int userId, string token, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null || !(await userManager.ConfirmEmailAsync(user, token)).Succeeded)
+            return new Error(Errors.InvalidLink, ErrorType.BadRequest);
+
+        return new Ok();
+    }
+
+    public async Task<string> CreateEmailConfirmationToken(int userId, CancellationToken ct) =>
+        await userManager.GenerateEmailConfirmationTokenAsync(await GetIdentityUser(userId));
+
+    public async Task<string> CreatePasswordResetToken(int userId, CancellationToken ct) =>
+        await userManager.GeneratePasswordResetTokenAsync(await GetIdentityUser(userId));
 
     public async Task<Result<int>> CreateUser(
         string emailAddress,
-        string password,
+        string? password,
         IReadOnlyList<string> roles,
         CancellationToken ct
     )
@@ -65,12 +114,17 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
         // to avoid leaving a user without any role behind.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
-        var created = await userManager.CreateAsync(user, password);
+        var created = password is null
+            ? await userManager.CreateAsync(user)
+            : await userManager.CreateAsync(user, password);
 
         if (!created.Succeeded)
-            return new Error(created.Errors.Select(x => x.Description), ErrorType.BadRequest);
+            return ToError(created);
 
-        ThrowIfRolesNotAdded(roles, await userManager.AddToRolesAsync(user, roles));
+        ThrowIfFailed(
+            $"add roles '{string.Join(", ", roles)}'",
+            await userManager.AddToRolesAsync(user, roles)
+        );
 
         await transaction.CommitAsync(ct);
 
@@ -79,6 +133,14 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
 
     public Task DeleteUser(int userId, CancellationToken ct) =>
         db.Users.Where(x => x.Id == userId).ExecuteDeleteAsync(ct);
+
+    public Task<UserAccount?> FindUser(string emailAddress, CancellationToken ct)
+    {
+        var normalizedEmail = userManager.NormalizeEmail(emailAddress);
+
+        return ToUserAccounts(db.Users.Where(x => x.NormalizedEmail == normalizedEmail))
+            .FirstOrDefaultAsync(ct);
+    }
 
     public async Task<Result<UserAccount>> GetUser(int userId, CancellationToken ct)
     {
@@ -91,21 +153,92 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
         return user;
     }
 
+    public async Task<bool> IsSessionValid(int userId, string sessionStamp, CancellationToken ct)
+    {
+        var securityStamp = await db
+            .Users.Where(x => x.Id == userId)
+            .Select(x => x.SecurityStamp)
+            .FirstOrDefaultAsync(ct);
+
+        return securityStamp is not null && ToSessionStamp(securityStamp) == sessionStamp;
+    }
+
     public async Task<IReadOnlyList<UserAccount>> ListUsers(CancellationToken ct) =>
         await ToUserAccounts(db.Users.OrderBy(x => x.Id)).ToListAsync(ct);
 
-    private static void ThrowIfRolesNotAdded(IEnumerable<string> roles, IdentityResult result)
+    public async Task<Result> ResetPassword(
+        int userId,
+        string token,
+        string newPassword,
+        CancellationToken ct
+    )
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+            return new Error(Errors.InvalidLink, ErrorType.BadRequest);
+
+        // The token only works once, so everything is committed together.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        var reset = await userManager.ResetPasswordAsync(user, token, newPassword);
+
+        if (HasError(reset, nameof(IdentityErrorDescriber.InvalidToken)))
+            return new Error(Errors.InvalidLink, ErrorType.BadRequest);
+
+        if (!reset.Succeeded)
+            return ToError(reset);
+
+        user.AccessFailedCount = 0;
+        user.EmailConfirmed = true;
+        user.LockoutEnd = null;
+        ThrowIfFailed("confirm the email", await userManager.UpdateAsync(user));
+
+        await transaction.CommitAsync(ct);
+
+        return new Ok();
+    }
+
+    private static bool HasError(IdentityResult result, string code) =>
+        result.Errors.Any(x => x.Code == code);
+
+    private static void ThrowIfFailed(string action, IdentityResult result)
     {
         if (!result.Succeeded)
             throw new InvalidOperationException(
-                $"Could not add roles '{string.Join(", ", roles)}': "
-                    + string.Join(" ", result.Errors.Select(x => x.Description))
+                $"Could not {action}: " + string.Join(" ", result.Errors.Select(x => x.Description))
             );
+    }
+
+    private static Error ToError(IdentityResult result) =>
+        new(result.Errors.Select(x => x.Description), ErrorType.BadRequest);
+
+    // Identity renews the security stamp whenever the password changes. It is meant to stay secret,
+    // while anyone can read what a token holds, hence only its hash being handed out.
+    private static string ToSessionStamp(string securityStamp) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(securityStamp)));
+
+    private async Task<IdentityUser<int>> GetIdentityUser(int userId) =>
+        await userManager.FindByIdAsync(userId.ToString())
+        ?? throw new InvalidOperationException($"User {userId} does not exist.");
+
+    private async Task<AuthenticatedUser> ToAuthenticatedUser(IdentityUser<int> user)
+    {
+        var roles = await userManager.GetRolesAsync(user);
+        var securityStamp = await userManager.GetSecurityStampAsync(user);
+
+        return new AuthenticatedUser(
+            user.Email!,
+            [.. roles],
+            ToSessionStamp(securityStamp),
+            user.Id
+        );
     }
 
     private IQueryable<UserAccount> ToUserAccounts(IQueryable<IdentityUser<int>> users) =>
         users.Select(user => new UserAccount(
             user.Email!,
+            user.EmailConfirmed,
             db.UserRoles.Where(x => x.UserId == user.Id)
                 .Join(db.Roles, x => x.RoleId, x => x.Id, (_, role) => role.Name!)
                 .ToList(),

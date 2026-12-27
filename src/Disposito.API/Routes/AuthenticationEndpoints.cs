@@ -13,10 +13,63 @@ public static class AuthenticationEndpoints
     {
         var group = app.MapGroup("/authentication").WithTags("Authentication");
 
+        group.MapPost("/change-password", ChangePassword).RequireAuthorization();
+        group.MapPost("/confirm-email", ConfirmEmail);
+        group.MapPost("/forgot-password", ForgotPassword);
         group.MapPost("/login", Login);
         group.MapPost("/register", Register);
+        group.MapPost("/resend-confirmation", ResendConfirmation);
+        group.MapPost("/reset-password", ResetPassword);
 
         return app;
+    }
+
+    private static async Task<
+        Results<Ok<Result<LoginResponse>>, BadRequest<Result<LoginResponse>>>
+    > ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        [FromServices] IAuthenticationService authenticationService,
+        CancellationToken ct
+    )
+    {
+        var result = await authenticationService.ChangePassword(request, ct);
+
+        return result switch
+        {
+            LoginResponse => TypedResults.Ok(result),
+            Error => TypedResults.BadRequest(result),
+        };
+    }
+
+    private static async Task<Results<Ok<Result>, BadRequest<Result>>> ConfirmEmail(
+        [FromBody] ConfirmEmailRequest request,
+        [FromServices] IAuthenticationService authenticationService,
+        CancellationToken ct
+    )
+    {
+        var result = await authenticationService.ConfirmEmail(request, ct);
+
+        // HttpResults.Ok clashes with Result's Ok case, hence the discard.
+        return result switch
+        {
+            Error => TypedResults.BadRequest(result),
+            _ => TypedResults.Ok(result),
+        };
+    }
+
+    private static async Task<Results<Ok<Result>, JsonHttpResult<Result>>> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        [FromServices] IAuthenticationService authenticationService,
+        CancellationToken ct
+    )
+    {
+        var result = await authenticationService.ForgotPassword(request, ct);
+
+        return result switch
+        {
+            Error error => TypedResults.Json(result, statusCode: (int)error.Type),
+            _ => TypedResults.Ok(result),
+        };
     }
 
     private static async Task<
@@ -37,7 +90,7 @@ public static class AuthenticationEndpoints
     }
 
     private static async Task<
-        Results<Created<Result<UserResponse>>, BadRequest<Result<UserResponse>>>
+        Results<Created<Result<UserResponse>>, JsonHttpResult<Result<UserResponse>>>
     > Register(
         [FromBody] RegisterRequest request,
         [FromServices] IAuthenticationService authenticationService,
@@ -49,7 +102,37 @@ public static class AuthenticationEndpoints
         return result switch
         {
             UserResponse user => TypedResults.Created($"/users/{user.UserId}", result),
+            Error error => TypedResults.Json(result, statusCode: (int)error.Type),
+        };
+    }
+
+    private static async Task<Results<Ok<Result>, JsonHttpResult<Result>>> ResendConfirmation(
+        [FromBody] ResendConfirmationRequest request,
+        [FromServices] IAuthenticationService authenticationService,
+        CancellationToken ct
+    )
+    {
+        var result = await authenticationService.ResendConfirmation(request, ct);
+
+        return result switch
+        {
+            Error error => TypedResults.Json(result, statusCode: (int)error.Type),
+            _ => TypedResults.Ok(result),
+        };
+    }
+
+    private static async Task<Results<Ok<Result>, BadRequest<Result>>> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        [FromServices] IAuthenticationService authenticationService,
+        CancellationToken ct
+    )
+    {
+        var result = await authenticationService.ResetPassword(request, ct);
+
+        return result switch
+        {
             Error => TypedResults.BadRequest(result),
+            _ => TypedResults.Ok(result),
         };
     }
 }

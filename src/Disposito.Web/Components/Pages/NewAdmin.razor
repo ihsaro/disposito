@@ -12,7 +12,12 @@
 
     <EditForm Model="Form" FormName="new-admin" OnValidSubmit="Create" class="vstack gap-6">
         <DataAnnotationsValidator />
-        <NewCredentialsFields Form="Form!" />
+        <div class="form-field">
+            <label class="form-label" for="email">Email</label>
+            <InputText id="email" class="form-control" type="email" autocomplete="off" required aria-describedby="email-help" @bind-Value="Form!.EmailAddress" />
+            <div id="email-help" class="form-text">They get a link to choose their own password.</div>
+            <ValidationMessage For="() => Form!.EmailAddress" />
+        </div>
         <div class="d-flex align-items-center gap-4">
             <button type="submit" class="btn-solid theme-inverse">Create admin</button>
             <a class="btn-text" href="/users">Cancel</a>
@@ -27,14 +32,14 @@
     public required HttpContext HttpContext { get; set; }
 
     [SupplyParameterFromForm]
-    private CredentialsForm? Form { get; set; }
+    private EmailForm? Form { get; set; }
 
-    protected override void OnInitialized() => Form ??= new CredentialsForm();
+    protected override void OnInitialized() => Form ??= new EmailForm();
 
     private async Task Create()
     {
         var result = await Api.CreateAdmin(
-            new CreateAdminRequest { EmailAddress = Form!.EmailAddress, Password = Form.Password },
+            new CreateAdminRequest { EmailAddress = Form!.EmailAddress },
             HttpContext.RequestAborted
         );
 
@@ -45,7 +50,6 @@
                 break;
             case ApiError error:
                 _error = error;
-                Form.Password = string.Empty;
                 break;
         }
     }

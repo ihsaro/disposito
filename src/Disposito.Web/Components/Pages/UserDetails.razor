@@ -13,7 +13,7 @@
             @if (_isManageable)
             {
                 <div class="d-flex align-items-center gap-3">
-                    @if (!_user.IsAdmin)
+                    @if (_canBecomeAdmin)
                     {
                         <button type="button" class="btn-subtle" data-bs-toggle="dialog" data-bs-target="#make-admin">Make admin</button>
                     }
@@ -21,7 +21,13 @@
                 </div>
             }
         </div>
-        <p class="fg-3">@(_user.IsAdmin ? "Admin" : "Guest") · @_items.Count @(_items.Count == 1 ? "upload" : "uploads")</p>
+        <p class="fg-3">
+            @(_user.IsAdmin ? "Admin" : "Guest") · @_items.Count @(_items.Count == 1 ? "upload" : "uploads")
+            @if (!_user.IsEmailConfirmed)
+            {
+                <text> · Email not confirmed yet</text>
+            }
+        </p>
     </header>
 
     <ErrorAlert Error="_error" />
@@ -44,7 +50,7 @@
 
     @if (_isManageable)
     {
-        @if (!_user.IsAdmin)
+        @if (_canBecomeAdmin)
         {
             <ConfirmDialog Id="make-admin" Title="Make this person an admin?" ConfirmText="Make admin" OnConfirm="MakeAdmin">
                 <p>Admins see and manage every event, photo and account. They can still switch to guest to upload their own photos. This can't be undone from here.</p>
@@ -68,6 +74,9 @@
 
     [Parameter]
     public int UserId { get; set; }
+
+    // The API refuses to make someone an admin before the email is confirmed.
+    private bool _canBecomeAdmin => _user is { IsAdmin: false, IsEmailConfirmed: true };
 
     protected override async Task OnInitializedAsync()
     {

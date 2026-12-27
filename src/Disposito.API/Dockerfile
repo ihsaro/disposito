@@ -26,5 +26,7 @@ COPY --from=build /publish .
 
 # Non-root user of the base image, which listens on 8080 by default.
 USER $APP_UID
+# Made by that user, for the volume mounted there to belong to it as well instead of to root.
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Disposito.API.dll"]

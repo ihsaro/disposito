@@ -52,7 +52,7 @@ BEGIN
             upper(email),
             email,
             upper(email),
-            false,
+            true,
             password_hash,
             upper(replace(gen_random_uuid()::text, '-', '')),
             gen_random_uuid()::text,

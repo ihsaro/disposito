@@ -1,0 +1,17 @@
+@using Disposito.Web.Components.Pages
+
+@* Submits the form of the page made for it, without the email having to be typed again. *@
+<form method="post" action="/resend-confirmation">
+    <AntiforgeryToken />
+    <input type="hidden" name="_handler" value="@ResendConfirmation.FormName" />
+    <input type="hidden" name="Form.EmailAddress" value="@EmailAddress" />
+    <button type="submit" class="btn-subtle">@ChildContent</button>
+</form>
+
+@code {
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string EmailAddress { get; set; }
+}

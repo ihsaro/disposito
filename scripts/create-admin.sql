@@ -1,5 +1,5 @@
 -- Creates an admin from an existing account, which stays a user as well and keeps its password.
--- Register the account through the API first, then run this from the root of the repository.
+-- Sign up on the website and confirm the email first, then run this from the root of the repository.
 --
 -- PowerShell:
 --   Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com
@@ -21,13 +21,19 @@ DO $$
 DECLARE
     email text := current_setting('create_admin.email');
     account_id integer;
+    is_confirmed boolean;
 BEGIN
-    SELECT "Id" INTO account_id
+    SELECT "Id", "EmailConfirmed" INTO account_id, is_confirmed
     FROM "AspNetUsers"
     WHERE "NormalizedEmail" = upper(email);
 
     IF account_id IS NULL THEN
         RAISE EXCEPTION 'No account has the email "%".', email;
+    END IF;
+
+    -- Until then, anyone could have signed up with that email.
+    IF NOT is_confirmed THEN
+        RAISE EXCEPTION 'The email "%" is not confirmed yet.', email;
     END IF;
 
     -- Accounts are users from the start, but the ones made admins in the past lost that role. Adding

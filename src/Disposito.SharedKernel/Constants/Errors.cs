@@ -4,7 +4,14 @@ public static class Errors
 {
     /* Authentication */
     public const string AccountLockedOut = "AccountLockedOut";
+    public const string EmailNotConfirmed = "EmailNotConfirmed";
     public const string InvalidCredentials = "InvalidCredentials";
+    public const string InvalidCurrentPassword = "InvalidCurrentPassword";
+    public const string InvalidLink = "InvalidLink";
+
+    /* Emails */
+    public const string EmailNotSent = "EmailNotSent";
+    public const string EmailSentRecently = "EmailSentRecently";
 
     /* Events */
     public const string EventNotFound = "EventNotFound";

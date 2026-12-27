@@ -35,6 +35,10 @@ public static class ApiDependencyResolver
                     // Keeps the claims as TokenAgent writes them, instead of mapping them
                     // to the long ClaimTypes names.
                     bearer.MapInboundClaims = false;
+                    bearer.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = SessionValidator.Validate,
+                    };
                     bearer.TokenValidationParameters = new TokenValidationParameters
                     {
                         IssuerSigningKey = new SymmetricSecurityKey(

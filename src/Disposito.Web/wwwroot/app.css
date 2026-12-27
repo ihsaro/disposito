@@ -357,6 +357,18 @@ main.container {
   margin-block-start: 2rem;
 }
 
+.person > .avatar {
+  flex: none;
+}
+
+/* What does not fit next to the email goes below it. */
+.person-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .875rem;
+  min-width: 0;
+}
+
 @media (width < 768px) {
   .event {
     grid-template-columns: minmax(0, 1fr) auto;

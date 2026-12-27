@@ -10,6 +10,7 @@ public static class ApplicationDependencyResolver
         this IServiceCollection services
     )
     {
+        services.AddTransient<IAccountEmailService, AccountEmailService>();
         services.AddTransient<IAuthenticationService, AuthenticationService>();
         services.AddTransient<IEventService, EventService>();
         services.AddTransient<IItemService, ItemService>();

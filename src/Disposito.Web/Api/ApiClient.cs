@@ -9,11 +9,30 @@ namespace Disposito.Web.Api;
 public class ApiClient(HttpClient http)
 {
     /* Authentication */
+    public Task<ApiResult<LoginResponse>> ChangePassword(
+        ChangePasswordRequest request,
+        CancellationToken ct
+    ) => Send<LoginResponse>(HttpMethod.Post, "authentication/change-password", ct, request);
+
+    public Task<ApiError?> ConfirmEmail(ConfirmEmailRequest request, CancellationToken ct) =>
+        Send(HttpMethod.Post, "authentication/confirm-email", ct, request);
+
+    public Task<ApiError?> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct) =>
+        Send(HttpMethod.Post, "authentication/forgot-password", ct, request);
+
     public Task<ApiResult<LoginResponse>> Login(LoginRequest request, CancellationToken ct) =>
         Send<LoginResponse>(HttpMethod.Post, "authentication/login", ct, request);
 
     public Task<ApiResult<UserResponse>> Register(RegisterRequest request, CancellationToken ct) =>
         Send<UserResponse>(HttpMethod.Post, "authentication/register", ct, request);
+
+    public Task<ApiError?> ResendConfirmation(
+        ResendConfirmationRequest request,
+        CancellationToken ct
+    ) => Send(HttpMethod.Post, "authentication/resend-confirmation", ct, request);
+
+    public Task<ApiError?> ResetPassword(ResetPasswordRequest request, CancellationToken ct) =>
+        Send(HttpMethod.Post, "authentication/reset-password", ct, request);
 
     /* Events */
     public Task<ApiResult<EventResponse>> CreateEvent(

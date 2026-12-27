@@ -6,7 +6,16 @@
 
 <div class="narrow">
     <h1>Log in</h1>
+    @if (_notice is not null && _error is null)
+    {
+        <Notice>@_notice</Notice>
+    }
     <ErrorAlert Error="_error" />
+    @if (_error?.Status == HttpStatusCode.Forbidden)
+    {
+        @* The credentials are right, but the email is not confirmed yet. *@
+        <ResendConfirmationButton EmailAddress="@Form!.EmailAddress">Send me a new link</ResendConfirmationButton>
+    }
 
     <EditForm Model="Form" FormName="login" OnValidSubmit="LogIn" class="vstack gap-6">
         <DataAnnotationsValidator />
@@ -18,6 +27,7 @@
         <div class="form-field">
             <label class="form-label" for="password">Password</label>
             <InputText id="password" class="form-control" type="password" autocomplete="current-password" required @bind-Value="Form!.Password" />
+            <div class="form-text"><a href="/forgot-password">Forgot your password?</a></div>
             <ValidationMessage For="() => Form!.Password" />
         </div>
         <button type="submit" class="btn-solid theme-inverse btn-lg">Log in</button>
@@ -27,6 +37,10 @@
 </div>
 
 @code {
+    // What just happened on the page sending the user here.
+    public const string EmailConfirmed = "email-confirmed";
+    public const string PasswordSaved = "password-saved";
+
     private ApiError? _error;
 
     [CascadingParameter]
@@ -36,7 +50,17 @@
     private CredentialsForm? Form { get; set; }
 
     [SupplyParameterFromQuery]
+    private string? Notice { get; set; }
+
+    [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
+
+    private string? _notice => Notice switch
+    {
+        EmailConfirmed => "Your email is confirmed. You can log in now.",
+        PasswordSaved => "Your password is saved. You can log in now.",
+        _ => null,
+    };
 
     protected override void OnInitialized() => Form ??= new CredentialsForm();
 

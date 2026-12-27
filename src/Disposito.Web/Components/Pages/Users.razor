@@ -17,7 +17,13 @@
         <li>
             <a class="person" href="@($"/users/{user.UserId}")">
                 <span class="avatar avatar-subtle" aria-hidden="true">@user.EmailAddress[..1].ToUpperInvariant()</span>
-                <span class="text-truncate">@user.EmailAddress</span>
+                <span class="person-name">
+                    <span class="text-truncate">@user.EmailAddress</span>
+                    @if (!user.IsEmailConfirmed)
+                    {
+                        <span class="fg-3">Not confirmed</span>
+                    }
+                </span>
                 @if (user.IsAdmin)
                 {
                     <span class="badge">Admin</span>

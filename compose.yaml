@@ -11,14 +11,19 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Disposito: Host=database;Port=5432;Database=disposito;Username=postgres;Password=postgres
+      Email__Host: mail
       Storage__RootPath: /items
     ports:
       - "127.0.0.1:5037:8080"
     volumes:
+      # Keys protecting the links sent by email, which would stop working if these were lost.
+      - api-keys-data:/home/app/.aspnet/DataProtection-Keys
       - storage-data:/items
     depends_on:
       database:
         condition: service_healthy
+      mail:
+        condition: service_started
       migrations:
         condition: service_completed_successfully
       storage:
@@ -33,6 +38,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
     ports:
       - "127.0.0.1:5145:8080"
+    volumes:
+      # Keys protecting the sessions, which would log everyone out if these were lost.
+      - web-keys-data:/home/app/.aspnet/DataProtection-Keys
     depends_on:
       api:
         condition: service_started
@@ -53,6 +61,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # Catches every email instead of sending it, for all of them to be read on http://localhost:8025.
+  mail:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
   # Creates the tables or updates them, then stops. The API only starts once this has succeeded.
   migrations:
@@ -76,5 +91,7 @@ services:
       - storage-data:/items
 
 volumes:
+  api-keys-data:
   database-data:
   storage-data:
+  web-keys-data:

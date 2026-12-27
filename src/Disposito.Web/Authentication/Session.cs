@@ -20,10 +20,10 @@ public static class Session
     {
         /// <summary>
         /// Logs a user in with an access token of the API, which is kept in the encrypted cookie of
-        /// the session so that it never reaches the scripts of the page. Whoever is an admin starts out
-        /// acting as one.
+        /// the session so that it never reaches the scripts of the page. Unless told which role to act
+        /// with, whoever is an admin starts out acting as one.
         /// </summary>
-        public Task StartSession(string accessToken)
+        public Task StartSession(string accessToken, string? activeRole = null)
         {
             var token = new JsonWebToken(accessToken);
             var roles = token.Claims.Where(x => x.Type == RoleClaim).Select(x => x.Value).ToList();
@@ -33,7 +33,7 @@ public static class Session
                     x.Type is JwtRegisteredClaimNames.Sub or JwtRegisteredClaimNames.Email
                 )
                 .Concat(roles.Select(x => new Claim(AssignedRoleClaim, x)));
-            var activeRole = roles.Contains(Roles.Admin) ? Roles.Admin : Roles.User;
+            activeRole ??= roles.Contains(Roles.Admin) ? Roles.Admin : Roles.User;
 
             // The session is of no use once the token has expired, hence both ending together.
             var properties = new AuthenticationProperties
