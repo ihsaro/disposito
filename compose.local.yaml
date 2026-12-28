@@ -1,0 +1,32 @@
+# Tries compose.production.yaml on a computer, without a domain or an email provider. It is only for
+# that: never use it on a server. Copy .env.example to .env, and remove the # in front of the values
+# that are there for this, such as #DOMAIN=. Then:
+#   docker compose -f compose.production.yaml -f compose.local.yaml up -d --build
+#
+# The website is on https://disposito.localhost. Its certificate is homemade, hence the browser warning.
+#
+# Remove everything, data included. Without both files, this deletes the data of development instead:
+#   docker compose -f compose.production.yaml -f compose.local.yaml down -v
+
+services:
+  # Opened to this computer only, as the passwords are not real ones.
+  proxy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+
+  # Mailpit neither encrypts nor asks for a user, unlike the email providers.
+  api:
+    environment:
+      Email__Username: ""
+      Email__UseTls: "false"
+    depends_on:
+      mail:
+        condition: service_started
+
+  # Catches every email instead of sending it, for all of them to be read on http://localhost:8026.
+  # Not on 8025, which development uses.
+  mail:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:8026:8025"

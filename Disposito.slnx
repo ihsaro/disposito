@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".dockerignore" />
+    <File Path=".env.example" />
+    <File Path="compose.local.yaml" />
+    <File Path="compose.production.yaml" />
     <File Path="compose.yaml" />
     <File Path="Directory.Packages.props" />
   </Folder>

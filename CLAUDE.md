@@ -13,7 +13,8 @@ The owner asked for these:
 - **Leave every change unstaged.** Only they stage and commit, after reviewing. Never run `git add`, `commit` or `push`, and never touch what is already staged: the index marks what they have reviewed. New files stay untracked. When done, say which files changed.
 - **Always update this file when the domain or the structure changes**, in the same change and without being asked. The domain is what the application does: entities, rules, roles, who sees what, words. The structure is how it is built: projects and their references, folders, layers, agents, endpoints, pages, containers, settings. Correct every section that mentions what changed, remove what is no longer true, and add the reason to [Decisions](#13-decisions-and-their-reasons) if there was a choice to make.
 - **Run `dotnet ef` from the Infrastructure project only**, never from or through the API: no `--startup-project`, and no EF design package in the API.
-- **Don't add thumbnails**, and **don't split `compose.yaml`** into development and production files. Both were proposed and turned down, the second one for now.
+- **Don't add thumbnails.** They were proposed and turned down.
+- **`compose.yaml` stays whole, and for development.** Production has a file of its own, `compose.production.yaml`, which the owner asked for. Neither builds on the other, so a change to a container is often needed in both.
 - **Words:** say "create admin" or "make admin", never "promote". Don't say "batch" for the endpoints of items.
 - **The README has four topics only:** what the application is, running it locally with Docker on Windows, macOS and Linux, creating an admin, and seeding test data. Technical notes go here instead.
 
@@ -109,6 +110,8 @@ If something only compiles after adding a reference between two projects, it is 
 | To | Run | From |
 | --- | --- | --- |
 | Start or update everything, tables included | `docker compose up -d --build` | root |
+| Start or update [production](#production), on its server | `docker compose -f compose.production.yaml up -d --build` | root |
+| Try production on a computer | `docker compose -f compose.production.yaml -f compose.local.yaml up -d --build` | root |
 | Get the tools, once | `dotnet tool restore` | root |
 | Format, or only check | `dotnet csharpier format src`, `dotnet csharpier check src` | root |
 | Build | `dotnet build Disposito.slnx` | root |
@@ -346,6 +349,8 @@ In environment variables, `Email:Host` is written `Email__Host`.
 | `Storage:RootPath` | API | `App_Data/items`, or `/items` in Docker | `/items` |
 | `Api:BaseUrl` | Web | `http://localhost:5037`, or `http://api:8080` in Docker | Required: the API as seen from the server of the website, not from the browser |
 
+### Development
+
 `compose.yaml` runs six containers, all Linux:
 
 | Container | Image | Notes |
@@ -361,6 +366,27 @@ In environment variables, `Email:Host` is written `Email__Host`.
 - Ports are open to this computer only. The containers run in Development mode, with passwords for local use.
 - Dockerfiles are built from the root, and copy projects one by one. `.dockerignore` lets through only `src`, `Directory.Packages.props` and `dotnet-tools.json`. The website's restore needs `-p:RequiresAspNetWebAssets=true`, or `blazor.web.js` is missing.
 - Rebuild `api` and `web` together when a contract changes.
+
+### Production
+
+`compose.production.yaml` runs the same images on one server, under the project name `disposito-production`. Nothing in it has to be edited: every value comes from `.env`, next to it, which is a copy of `.env.example` and is ignored by git. Its variables have no default in the file, so that nothing starts while one is missing, and Compose names it. **A new setting goes in both files**, with a value in `.env.example` if one suits everybody, or empty if not.
+
+| Variables | For |
+| --- | --- |
+| `DOMAIN` | The certificate, and the links in the emails |
+| `EMAIL_...` | The email provider. TLS can't be turned off |
+| `JWT_SIGNING_KEY` | The sessions |
+| `DATABASE_...`, `COMPOSE_PROFILES` | The database: the container by default, or one hosted by a provider when `COMPOSE_PROFILES` is empty |
+
+What differs from development:
+
+- `proxy` (`caddy:2`) is the only container with open ports, 80 and 443. It gets the certificate by itself, keeps it in the volume `proxy-data`, and has no limit on uploads. It is set up by its command alone, without a Caddyfile.
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the website believe the proxy about HTTPS. Without it, the session cookie isn't marked as secure and HSTS isn't sent. It trusts whoever sends these headers, so `web` must never have open ports.
+- There is no Mailpit, and `ASPNETCORE_ENVIRONMENT` isn't set, which means Production.
+- Containers restart by themselves, and their logs are limited in size.
+- The first admin is made with the command at the top of the file.
+
+`compose.local.yaml` goes on top of it, to try it on a computer without a domain or a provider. It adds Mailpit on <http://localhost:8026>, turns off TLS for the emails, and opens the ports to this computer only. The values it needs in `.env` are in `.env.example` too, commented out below the real ones, as the owner asked, for them to only be uncommented on another computer. They are the ones of `compose.yaml` where it has them, so a change there goes in `.env.example` too. The website is then on <https://disposito.localhost>, with a certificate made by Caddy, which browsers warn about. `localhost` alone would share its cookies with development.
 
 ## 10. Conventions
 
@@ -454,6 +480,7 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 - Get the link of an email from Mailpit: `GET /api/v1/search?query=to:someone@example.com` gives the `ID`, then `/view/{ID}.txt` the text.
 - For an admin: sign up, confirm, run `create-admin.sql` with `docker compose -p dtest exec -T database psql ...`, then log in.
 - Try each rule as nobody, a guest, another guest, an admin, and an admin acting as guest. For pages, use a real browser.
+- `compose.production.yaml` is tried together with `compose.local.yaml`, also with `-p dtest`: the owner may have their own copy running as `disposito-production`, which uses the same ports. To try the emails with TLS, use a mail server with a certificate instead of Mailpit as it is. MailKit checks that the certificate isn't revoked, so a homemade one needs a revocation list that the API can download.
 - In Git Bash, `/items` is turned into a Windows path: put `MSYS_NO_PATHCONV=1` before the docker command.
 
 ## 13. Decisions and their reasons
@@ -473,6 +500,9 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | No thumbnails | Turned down by the owner. If it ever comes back: Magick.NET, as it reads HEIC, for pictures only, with the name derived from the original |
 | `migrations` container | Running the application needs Docker only, and the API never changes the tables |
 | `Disposito.Contract` became `SharedKernel` | It also holds constants, next to `Contracts` |
+| A separate file for production, with every value in `.env` | The owner wanted to only fill in what depends on the providers. Secrets stay out of git, and `compose.yaml` stays as simple as it was |
+| `compose.local.yaml` for trying production on a computer | The production file always encrypts emails, which Mailpit doesn't. Making that a setting would allow sending passwords unencrypted by mistake |
+| Required values are empty in `.env.example`, and the ones for trying it on a computer are commented out | A forgotten one stops everything, while a made-up key or password would work and be known to anyone reading the repository |
 | Token inside an encrypted cookie | Scripts can't steal it, and its content stays private |
 | Login blocked until the email is confirmed | Simplest and safest rule, although guests have to open an email before their first photo |
 | Toasts through a cookie, and not `TempData` | `TempData` only works in pages, while switching role and downloading a zip are endpoints, and a download opens no page at all. The same cookie tells `busy.js` that a download has started |
@@ -490,11 +520,11 @@ Known, and left as they are until the owner asks for more. Mention them when the
 
 **Before going to production**
 
-- `compose.yaml` only has development settings: Development mode, the signing key that is in git, `postgres` as password, no HTTPS, no restart policy, no backups. The plan that was put off: `compose.yaml` for what is shared, `compose.override.yaml` for development, and `compose.production.yaml` with Caddy for HTTPS, restarts and secrets from a `.env` file.
-- Nothing handles the headers of a reverse proxy yet. A proxy also has to accept uploads of 30 MB.
+- `compose.production.yaml` was only tried on a computer, with a certificate made by Caddy itself and a mail server made for the test. Not tested: a real domain with Let's Encrypt, a real email provider, and links expiring after 1 or 24 hours.
+- There are no backups, and nothing watches whether the application is up.
 - Everything has to run on one server: files and keys are in local volumes, and the limit on emails is in memory. A VPS suits it. Back up the database and the files together, as each is useless without the other.
 - Nothing cleans up accounts that are never confirmed, and nothing limits sign-ups or the space used by uploads.
-- Not tested: links expiring after 1 or 24 hours, and a real SMTP provider with TLS.
+- The antiforgery cookie isn't marked as secure, which is the default of ASP.NET Core. The session cookie is.
 
 **Behaviour**
 

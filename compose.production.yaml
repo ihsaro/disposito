@@ -1,0 +1,141 @@
+# Runs the entire application in production, on a server of its own. There is nothing to edit here:
+# every value that depends on the server or on a provider comes from a file named .env, next to this one.
+#
+# The first time, make that file, then fill it in:
+#   cp .env.example .env
+#
+# Start the application, or update it once the new code is there:
+#   docker compose -f compose.production.yaml up -d --build
+#
+# Make the first admin, from an account that has signed up and confirmed its email:
+#   docker compose -f compose.production.yaml exec -T database sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -v email=admin@example.com' < scripts/create-admin.sql
+#
+# For development there is compose.yaml, which this file neither needs nor changes.
+
+# Not the name used in development, for the containers and the data of both never to mix.
+name: disposito-production
+
+x-connection-string: &connection-string >-
+  Host=${DATABASE_HOST:?fill it in .env};
+  Port=${DATABASE_PORT:?fill it in .env};
+  Database=${DATABASE_NAME:?fill it in .env};
+  Username=${DATABASE_USER:?fill it in .env};
+  Password="${DATABASE_PASSWORD:?fill it in .env}";
+  SSL Mode=${DATABASE_SSL_MODE:?fill it in .env}
+
+x-service: &service
+  # Limits the size of the logs, which would otherwise fill the disk in the end.
+  logging:
+    driver: local
+  # Starts again after a crash, and when the server restarts.
+  restart: unless-stopped
+
+services:
+  # The only container that can be reached from the internet. It gets the HTTPS certificate of the
+  # domain by itself, renews it, and sends whoever comes through HTTP to HTTPS.
+  proxy:
+    <<: *service
+    image: caddy:2
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:?fill it in .env}", "--to", "web:8080"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # The certificates, which can only be asked for a few times a week.
+      - proxy-data:/data
+    depends_on:
+      web:
+        condition: service_started
+
+  web:
+    <<: *service
+    build:
+      context: .
+      dockerfile: src/Disposito.Web/Dockerfile
+    environment:
+      Api__BaseUrl: http://api:8080
+      # Trusts the proxy when it says that the user came through HTTPS, which the cookies rely on.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      # Keys protecting the sessions, which would log everyone out if these were lost.
+      - web-keys-data:/home/app/.aspnet/DataProtection-Keys
+    depends_on:
+      api:
+        condition: service_started
+
+  api:
+    <<: *service
+    build:
+      context: .
+      dockerfile: src/Disposito.API/Dockerfile
+    environment:
+      ConnectionStrings__Disposito: *connection-string
+      Email__Host: ${EMAIL_HOST:?fill it in .env}
+      Email__Password: ${EMAIL_PASSWORD:?fill it in .env}
+      Email__Port: ${EMAIL_PORT:?fill it in .env}
+      Email__SenderAddress: ${EMAIL_SENDER_ADDRESS:?fill it in .env}
+      Email__SenderName: ${EMAIL_SENDER_NAME:?fill it in .env}
+      Email__Username: ${EMAIL_USERNAME:?fill it in .env}
+      Email__WebsiteUrl: https://${DOMAIN:?fill it in .env}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?fill it in .env}
+    volumes:
+      # Keys protecting the links sent by email, which would stop working if these were lost.
+      - api-keys-data:/home/app/.aspnet/DataProtection-Keys
+      - storage-data:/items
+    depends_on:
+      database:
+        condition: service_healthy
+        required: false
+      migrations:
+        condition: service_completed_successfully
+      storage:
+        condition: service_started
+
+  # Creates the tables or updates them, then stops. The API only starts once this has succeeded.
+  migrations:
+    build:
+      context: .
+      dockerfile: src/Disposito.Infrastructure/Dockerfile
+    environment:
+      ConnectionStrings__Disposito: *connection-string
+    depends_on:
+      database:
+        condition: service_healthy
+        required: false
+
+  # Only runs if COMPOSE_PROFILES says so in .env, as a provider can also host the database.
+  database:
+    <<: *service
+    image: postgres:18
+    profiles: ["database"]
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:?fill it in .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?fill it in .env}
+      POSTGRES_USER: ${DATABASE_USER:?fill it in .env}
+    volumes:
+      - database-data:/var/lib/postgresql
+    healthcheck:
+      # Goes through TCP, which Postgres only listens on once the database is created.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DATABASE_USER:?fill it in .env}", "-d", "${DATABASE_NAME:?fill it in .env}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Holds the pictures and videos of the items in /items, a volume shared with the API.
+  storage:
+    <<: *service
+    image: ubuntu:26.04
+    # The volume starts out owned by root, so it is handed to 1654, the non-root user the API runs as.
+    command: ["sh", "-c", "chown 1654:1654 /items && exec sleep infinity"]
+    # Lets the container stop right away, as sleep ignores the stop signal when it is the main process.
+    init: true
+    volumes:
+      - storage-data:/items
+
+volumes:
+  api-keys-data:
+  database-data:
+  proxy-data:
+  storage-data:
+  web-keys-data:
