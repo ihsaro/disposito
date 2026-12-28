@@ -37,10 +37,29 @@
             </div>
             <div class="form-field">
                 <label class="form-label" for="limit">Shots per person <span class="fg-3">(optional)</span></label>
-                <InputNumber id="limit" class="form-control" min="1" step="1" inputmode="numeric" aria-describedby="limit-help" @bind-Value="Form.PerPersonItemLimit" />
+                <InputNumber id="limit" class="form-control" min="1" step="1" inputmode="numeric" aria-describedby="limit-help" disabled="@Form.IsLimitedBySize" data-off-with="by-size" @bind-Value="Form.PerPersonItemLimit" />
                 <div id="limit-help" class="form-text">A disposable camera has 24 or 36. Leave it empty for no limit.</div>
                 <ValidationMessage For="() => Form.PerPersonItemLimit" />
             </div>
+            <div class="form-field">
+                <div class="switch theme-inverse">
+                    <InputCheckbox id="by-size" role="switch" switch aria-describedby="by-size-help" @bind-Value="Form.IsLimitedBySize" />
+                </div>
+                <div class="form-field-content">
+                    <label for="by-size">Limit by size instead</label>
+                    <div id="by-size-help" class="form-text">Each person can then take as many shots as fit in that size.</div>
+                </div>
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="megabytes">Megabytes per person</label>
+                <InputNumber id="megabytes" class="form-control" min="1" step="1" inputmode="numeric" required aria-describedby="megabytes-help" disabled="@(!Form.IsLimitedBySize)" data-on-with="by-size" @bind-Value="Form.PerPersonMegabyteLimit" />
+                <div id="megabytes-help" class="form-text">A photo taken with a phone is usually 2 to 5 MB.</div>
+                <ValidationMessage For="() => Form.PerPersonMegabyteLimit" />
+            </div>
+            @if (EventId is not null)
+            {
+                <p class="fg-3 mb-0">Whoever already has more than a new limit keeps everything. They just can't add to it.</p>
+            }
             <div class="form-field">
                 <div class="switch theme-inverse">
                     <InputCheckbox id="published" role="switch" switch aria-describedby="published-help" @bind-Value="Form.IsPublished" />

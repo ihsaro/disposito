@@ -33,7 +33,7 @@ public static class InfrastructureDependencyResolver
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
         services
-            .AddIdentityCore<IdentityUser<int>>(options =>
+            .AddIdentityCore<ApplicationUser>(options =>
             {
                 options.Tokens.PasswordResetTokenProvider = PasswordResetTokenOptions.ProviderName;
                 options.User.RequireUniqueEmail = true;
@@ -41,7 +41,7 @@ public static class InfrastructureDependencyResolver
             .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             // Confirms the emails, with tokens lasting 24 hours.
-            .AddTokenProvider<DataProtectorTokenProvider<IdentityUser<int>>>(
+            .AddTokenProvider<DataProtectorTokenProvider<ApplicationUser>>(
                 TokenOptions.DefaultProvider
             )
             .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenOptions.ProviderName);

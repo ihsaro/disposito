@@ -16,6 +16,7 @@ internal class AuthenticationService(
     IEmailAgent emailAgent,
     IIdentityAgent identityAgent,
     ISessionAgent session,
+    ISettingsService settingsService,
     ITokenAgent tokenAgent
 ) : IAuthenticationService
 {
@@ -44,7 +45,11 @@ internal class AuthenticationService(
         if (!emailAgent.TryReserve(request.EmailAddress))
             return new Error(Errors.EmailSentRecently, ErrorType.TooManyRequests);
 
-        if (await identityAgent.FindUser(request.EmailAddress, ct) is not { } user)
+        // The link also confirms the email, so it has to wait for the approval like the other one.
+        if (
+            await identityAgent.FindUser(request.EmailAddress, ct)
+            is not { IsAwaitingApproval: false } user
+        )
             return new Ok();
 
         return await accountEmailService.SendPasswordReset(user.EmailAddress, user.UserId, ct);
@@ -61,17 +66,27 @@ internal class AuthenticationService(
     {
         string[] roles = [Roles.User];
 
+        var settings = await settingsService.GetSettings(ct);
+        var isAwaitingApproval = settings.IsRegistrationApprovalRequired;
+
         var result = await identityAgent.CreateUser(
             request.EmailAddress,
             request.Password,
             roles,
+            isAwaitingApproval,
             ct
         );
 
         return result switch
         {
             int userId => await SendConfirmation(
-                new UserResponse(request.EmailAddress, IsEmailConfirmed: false, roles, userId)
+                new UserResponse(
+                    request.EmailAddress,
+                    isAwaitingApproval,
+                    IsEmailConfirmed: false,
+                    roles,
+                    userId
+                )
             ),
             Error error => error,
         };
@@ -88,7 +103,7 @@ internal class AuthenticationService(
 
         if (
             await identityAgent.FindUser(request.EmailAddress, ct)
-            is not { IsEmailConfirmed: false } user
+            is not { IsAwaitingApproval: false, IsEmailConfirmed: false } user
         )
             return new Ok();
 
@@ -100,6 +115,10 @@ internal class AuthenticationService(
 
     private async Task<Result<UserResponse>> SendConfirmation(UserResponse user)
     {
+        // Sent by UserService.ApproveUser instead, once an admin approves the account.
+        if (user.IsAwaitingApproval)
+            return user;
+
         // Without its email, the account could not be used and its address would be taken. It is deleted
         // if that fails, for the user to sign up again, so none of this can be cancelled.
         var result = await accountEmailService.SendConfirmation(

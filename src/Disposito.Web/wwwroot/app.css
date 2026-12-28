@@ -342,6 +342,23 @@ body:has(.viewer) .toast-container {
   list-style: none;
 }
 
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  border-block-start: 1px solid var(--bs-border-subtle);
+}
+
+.person-row > .person {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+}
+
+.person-waiting {
+  color: var(--film);
+}
+
 .event,
 .person {
   display: flex;

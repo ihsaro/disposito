@@ -2,7 +2,17 @@
 @inject ApiClient Api
 @inject NavigationManager Navigation
 
-@if (_isRegistered)
+@if (_isAwaitingApproval)
+{
+    <PageTitle>Waiting for approval · Disposito</PageTitle>
+
+    <div class="narrow">
+        <h1>Almost there</h1>
+        <p class="fg-2">An admin has to approve your account first. Once they do, we'll send a link to <strong class="text-break">@Form!.EmailAddress</strong>. Open it to confirm your email, and you can start taking pictures.</p>
+        <p class="fg-3">You can close this page in the meantime.</p>
+    </div>
+}
+else if (_isRegistered)
 {
     <PageTitle>Check your email · Disposito</PageTitle>
 
@@ -39,6 +49,7 @@ else
 
 @code {
     private ApiError? _error;
+    private bool _isAwaitingApproval;
     private bool _isRegistered;
 
     [CascadingParameter]
@@ -61,8 +72,9 @@ else
 
         switch (result)
         {
-            case UserResponse:
+            case UserResponse user:
                 HttpContext.ShowToast("Account created.");
+                _isAwaitingApproval = user.IsAwaitingApproval;
                 _isRegistered = true;
                 break;
             case ApiError error:

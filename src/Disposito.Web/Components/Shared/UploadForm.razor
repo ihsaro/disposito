@@ -2,26 +2,43 @@
 @inject NavigationManager Navigation
 
 <section class="roll" aria-label="Upload">
-    @if (Event.PerPersonItemLimit is { } limit)
+    @if (Event.PerPersonItemLimit is { } itemLimit)
     {
         <div class="roll-counter">
             <span class="roll-number">@_shotsLeft</span>
-            <span class="fg-3">of @limit @(limit == 1 ? "shot" : "shots") left</span>
+            <span class="fg-3">of @itemLimit @(itemLimit == 1 ? "shot" : "shots") left</span>
+        </div>
+    }
+    @if (Event.PerPersonMegabyteLimit is { } megabyteLimit)
+    {
+        <div class="roll-counter">
+            <span class="roll-number">@ToMegabytes(_bytesLeft!.Value)</span>
+            <span class="fg-3">of @megabyteLimit MB left</span>
         </div>
     }
 
-    @if (_shotsLeft == 0)
+    @* The form has to be there while it is being submitted, even if the limit was lowered in the meantime. *@
+    @if (_isUsedUp && Files is null)
     {
-        <p class="fg-2 mb-0">You've used up your film. Delete one of your photos to take another.</p>
+        <p class="fg-2 mb-0">
+            @if (_isOverLimit)
+            {
+                <text>You've used up your film, and then some. Everything stays, but you can't add to it.</text>
+            }
+            else
+            {
+                <text>You've used up your film. Delete one of your photos to take another.</text>
+            }
+        </p>
     }
     else
     {
         <EditForm Model="this" FormName="upload" OnSubmit="Upload" enctype="multipart/form-data" class="roll-form">
             <label class="dropzone">
-                <input type="file" name="Files" accept="image/*,video/*" multiple required data-max-bytes="@MaxBytes" data-max-files="@_shotsLeft" />
+                <input type="file" name="Files" accept="image/*,video/*" multiple required data-max-bytes="@MaxBytes" data-bytes-left="@_bytesLeft" data-max-files="@_shotsLeft" />
                 <i class="bi bi-camera" aria-hidden="true"></i>
                 <span class="fw-medium">Add photos and videos</span>
-                <span class="fg-3 fs-sm" data-upload-summary="@Hint">@Hint</span>
+                <span class="fg-3 fs-sm" data-upload-summary="@_hint">@_hint</span>
             </label>
             <button type="submit" class="btn-solid theme-inverse"><span class="when-idle">Upload</span><span class="when-busy">Uploading…</span></button>
         </EditForm>
@@ -31,27 +48,50 @@
 </section>
 
 @code {
+    private const long BytesPerMegabyte = 1_000_000;
+
     // Slightly under what the servers accept for a whole request, which also holds more than the files.
     private const int MaxBytes = 29_900_000;
-    private const string Hint = "Up to 29 MB at once";
 
+    // Only has a value if the event is limited by size, and _shotsLeft if it is limited by number.
+    private long? _bytesLeft;
     private ApiError? _error;
+    private bool _isOverLimit;
     private int? _shotsLeft;
 
     [Parameter, EditorRequired]
     public required EventResponse Event { get; set; }
 
-    [Parameter, EditorRequired]
-    public int ShotsTaken { get; set; }
-
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
+
+    /// <summary>
+    /// What the user already has in the event
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ItemResponse> Uploads { get; set; }
 
     [SupplyParameterFromForm(FormName = "upload")]
     private IFormFileCollection? Files { get; set; }
 
-    protected override void OnParametersSet() =>
-        _shotsLeft = Event.PerPersonItemLimit is { } limit ? Math.Max(0, limit - ShotsTaken) : null;
+    private string _hint =>
+        _bytesLeft < MaxBytes ? $"Up to {ToMegabytes(_bytesLeft.Value)} MB" : "Up to 29 MB at once";
+    private bool _isUsedUp => _bytesLeft == 0 || _shotsLeft == 0;
+
+    protected override void OnParametersSet()
+    {
+        // Below zero for those who already had more when the limit was chosen.
+        var bytesLeft = Event.PerPersonMegabyteLimit * BytesPerMegabyte - Uploads.Sum(x => x.Size);
+        var shotsLeft = Event.PerPersonItemLimit - Uploads.Count;
+
+        _isOverLimit = bytesLeft < 0 || shotsLeft < 0;
+        _bytesLeft = bytesLeft is { } bytes ? Math.Max(0, bytes) : null;
+        _shotsLeft = shotsLeft is { } shots ? Math.Max(0, shots) : null;
+    }
+
+    // Rounded down, as rounding up would promise more than there is.
+    private static string ToMegabytes(long bytes) =>
+        (Math.Floor(bytes / 100_000m) / 10).ToString("0.#", CultureInfo.InvariantCulture);
 
     private async Task Upload()
     {

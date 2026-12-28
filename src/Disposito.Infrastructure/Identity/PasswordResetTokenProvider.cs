@@ -11,8 +11,8 @@ namespace Disposito.Infrastructure.Identity;
 public class PasswordResetTokenProvider(
     IDataProtectionProvider dataProtectionProvider,
     IOptions<PasswordResetTokenOptions> options,
-    ILogger<DataProtectorTokenProvider<IdentityUser<int>>> logger
-) : DataProtectorTokenProvider<IdentityUser<int>>(dataProtectionProvider, options, logger);
+    ILogger<DataProtectorTokenProvider<ApplicationUser>> logger
+) : DataProtectorTokenProvider<ApplicationUser>(dataProtectionProvider, options, logger);
 
 public class PasswordResetTokenOptions : DataProtectionTokenProviderOptions
 {

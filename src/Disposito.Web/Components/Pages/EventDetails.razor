@@ -42,7 +42,7 @@
 
     @if (!_isAdmin)
     {
-        <UploadForm Event="_event" ShotsTaken="_items.Count(x => x.UploadedBy == _userId)" />
+        <UploadForm Event="_event" Uploads="_items.Select(ItemView.Mine, _userId)" />
     }
 
     <nav class="nav nav-underline gallery-nav" aria-label="Photos">

@@ -22,6 +22,10 @@
             <RoleSwitch Class="menu-item" ReturnUrl="@_switchReturnUrl">
                 <i class="bi bi-arrow-left-right" aria-hidden="true"></i> Switch to @(context.User.IsAdmin ? "guest" : "admin")
             </RoleSwitch>
+            @if (context.User.IsAdmin)
+            {
+                <a class="menu-item" href="/settings"><i class="bi bi-gear" aria-hidden="true"></i> Settings</a>
+            }
             <a class="menu-item" href="/change-password"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>
             <form method="post" @formname="logout" @onsubmit="LogOut">
                 <AntiforgeryToken />

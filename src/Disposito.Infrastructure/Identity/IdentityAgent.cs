@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Disposito.Infrastructure.Identity;
 
-public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int>> userManager)
+public class IdentityAgent(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
     : IIdentityAgent
 {
     public async Task<Result<UserAccount>> AddRole(int userId, string role, CancellationToken ct)
@@ -22,6 +22,25 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
 
         if (!await userManager.IsInRoleAsync(user, role))
             ThrowIfFailed($"add role '{role}'", await userManager.AddToRoleAsync(user, role));
+
+        return await GetUser(userId, ct);
+    }
+
+    public async Task<Result<UserAccount>> ApproveUser(int userId, CancellationToken ct)
+    {
+        // Identity saves every column of a user, such as when counting a wrong password. With a new
+        // concurrency stamp, it gives up on doing so if it read the user before the approval, instead
+        // of undoing it.
+        var concurrencyStamp = Guid.NewGuid().ToString();
+
+        await db
+            .Users.Where(x => x.Id == userId)
+            .ExecuteUpdateAsync(
+                x =>
+                    x.SetProperty(user => user.ConcurrencyStamp, concurrencyStamp)
+                        .SetProperty(user => user.IsAwaitingApproval, false),
+                ct
+            );
 
         return await GetUser(userId, ct);
     }
@@ -49,7 +68,10 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
 
         await userManager.ResetAccessFailedCountAsync(user);
 
-        // Only told to those who know the password, as it reveals that the account exists.
+        // Both are only told to those who know the password, as they reveal that the account exists.
+        if (user.IsAwaitingApproval)
+            return new Error(Errors.AccountNotApproved, ErrorType.Unauthorized);
+
         if (!user.EmailConfirmed)
             return new Error(Errors.EmailNotConfirmed, ErrorType.Forbidden);
 
@@ -105,10 +127,16 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
         string emailAddress,
         string? password,
         IReadOnlyList<string> roles,
+        bool isAwaitingApproval,
         CancellationToken ct
     )
     {
-        var user = new IdentityUser<int> { Email = emailAddress, UserName = emailAddress };
+        var user = new ApplicationUser
+        {
+            Email = emailAddress,
+            IsAwaitingApproval = isAwaitingApproval,
+            UserName = emailAddress,
+        };
 
         // UserManager saves after each call, so the user and its roles are committed together
         // to avoid leaving a user without any role behind.
@@ -244,11 +272,11 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
     private static string ToSessionStamp(string securityStamp) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(securityStamp)));
 
-    private async Task<IdentityUser<int>> GetIdentityUser(int userId) =>
+    private async Task<ApplicationUser> GetIdentityUser(int userId) =>
         await userManager.FindByIdAsync(userId.ToString())
         ?? throw new InvalidOperationException($"User {userId} does not exist.");
 
-    private async Task<AuthenticatedUser> ToAuthenticatedUser(IdentityUser<int> user)
+    private async Task<AuthenticatedUser> ToAuthenticatedUser(ApplicationUser user)
     {
         var roles = await userManager.GetRolesAsync(user);
         var securityStamp = await userManager.GetSecurityStampAsync(user);
@@ -261,9 +289,10 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<IdentityUser<int
         );
     }
 
-    private IQueryable<UserAccount> ToUserAccounts(IQueryable<IdentityUser<int>> users) =>
+    private IQueryable<UserAccount> ToUserAccounts(IQueryable<ApplicationUser> users) =>
         users.Select(user => new UserAccount(
             user.Email!,
+            user.IsAwaitingApproval,
             user.EmailConfirmed,
             db.UserRoles.Where(x => x.UserId == user.Id)
                 .Join(db.Roles, x => x.RoleId, x => x.Id, (_, role) => role.Name!)

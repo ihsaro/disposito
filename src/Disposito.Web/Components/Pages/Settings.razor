@@ -1,0 +1,69 @@
+@page "/settings"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Settings · Disposito</PageTitle>
+
+<div class="narrow narrow-lg">
+    <h1>Settings</h1>
+    <ErrorAlert Error="_error" />
+
+    @if (Form is not null)
+    {
+        <EditForm Model="Form" FormName="settings" OnSubmit="Save" class="vstack gap-6">
+            <div class="form-field">
+                <div class="switch theme-inverse">
+                    <InputCheckbox id="approval" role="switch" switch aria-describedby="approval-help" @bind-Value="Form.IsRegistrationApprovalRequired" />
+                </div>
+                <div class="form-field-content">
+                    <label for="approval">Approve who signs up</label>
+                    <div id="approval-help" class="form-text">People only get the email to confirm their address once you approve them, on <a href="/users">People</a>. The ones already waiting stay there if you turn this off.</div>
+                </div>
+            </div>
+            <button type="submit" class="btn-solid theme-inverse">Save changes</button>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private ApiError? _error;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "settings")]
+    private SettingsForm? Form { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A checkbox that is off isn't sent, so nothing arrives when it is the only field of the form.
+        if (HttpMethods.IsPost(HttpContext.Request.Method))
+            Form ??= new SettingsForm();
+
+        // Already holds what was chosen when the form is being submitted.
+        if (Form is not null)
+            return;
+
+        switch (await Api.GetSettings(HttpContext.RequestAborted))
+        {
+            case SettingsResponse settings:
+                Form = SettingsForm.From(settings);
+                break;
+            case ApiError error:
+                _error = error;
+                break;
+        }
+    }
+
+    private async Task Save()
+    {
+        _error = await Api.UpdateSettings(Form!.ToRequest(), HttpContext.RequestAborted);
+
+        if (_error is not null)
+            return;
+
+        HttpContext.ShowToast("Settings saved.");
+        Navigation.NavigateTo("/settings");
+    }
+}

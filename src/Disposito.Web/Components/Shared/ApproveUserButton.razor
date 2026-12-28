@@ -1,0 +1,7 @@
+@* Needs UserApproval to be on the page. *@
+<button type="submit" form="@UserApproval.FormName" name="@nameof(UserApproval.ApprovedUserId)" value="@User.UserId" class="btn-subtle" aria-label="Approve @User.EmailAddress">Approve</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public required UserResponse User { get; set; }
+}

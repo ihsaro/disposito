@@ -22,6 +22,8 @@ public class ItemService(
     IStorageAgent storage
 ) : IItemService
 {
+    private const long BytesPerMegabyte = 1_000_000;
+
     public Task<Result<IEnumerable<ItemResponse>>> ApproveItems(
         IReadOnlyList<int> itemIds,
         CancellationToken ct
@@ -129,8 +131,8 @@ public class ItemService(
         if (files.Count == 0)
             return new Error(Errors.NoItemUploaded, ErrorType.BadRequest);
 
-        if (await ExceedsItemLimit(@event, files.Count, ct))
-            return new Error(Errors.ItemLimitExceeded, ErrorType.BadRequest);
+        if (await CheckUploadLimit(@event, files, ct) is Error error)
+            return error;
 
         // Every file is checked before any is saved, as either all or none are uploaded.
         List<MediaType> types = [];
@@ -178,22 +180,36 @@ public class ItemService(
         return items.Select(x => x.ToItemResponse()).ToList();
     }
 
-    private async Task<bool> ExceedsItemLimit(Event @event, int newItems, CancellationToken ct)
+    // An event is limited by number, by size, or not at all. Someone may already have more than that, if
+    // the limit was changed since: what they have stays, and they only can't add to it.
+    private async Task<Result> CheckUploadLimit(
+        Event @event,
+        IReadOnlyList<MediaFile> files,
+        CancellationToken ct
+    )
     {
-        if (@event.PerPersonItemLimit is not { } limit)
-            return false;
-
         var userId = session.UserId;
 
-        var uploadedItems = await itemRepository.CountAsync(
-            new Specification<Item>
-            {
-                Criteria = x => x.EventId == @event.Id && x.CreatedBy == userId,
-            },
-            ct
-        );
+        var uploadedItems = new Specification<Item>
+        {
+            Criteria = x => x.EventId == @event.Id && x.CreatedBy == userId,
+        };
 
-        return uploadedItems + newItems > limit;
+        if (
+            @event.PerPersonItemLimit is { } maxItems
+            && await itemRepository.CountAsync(uploadedItems, ct) + files.Count > maxItems
+        )
+            return new Error(Errors.ItemLimitExceeded, ErrorType.BadRequest);
+
+        if (
+            @event.PerPersonMegabyteLimit is { } maxMegabytes
+            && await itemRepository.SumAsync(uploadedItems, x => x.Size, ct)
+                + files.Sum(x => x.Size)
+                > maxMegabytes * BytesPerMegabyte
+        )
+            return new Error(Errors.SizeLimitExceeded, ErrorType.BadRequest);
+
+        return new Ok();
     }
 
     // Only admins see events that are not published yet.

@@ -7,5 +7,6 @@ public record EventResponse(
     bool IsPublished,
     string Name,
     int? PerPersonItemLimit,
+    int? PerPersonMegabyteLimit,
     DateOnly StartDate
 );

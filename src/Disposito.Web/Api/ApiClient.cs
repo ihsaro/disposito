@@ -2,6 +2,7 @@ using System.Net.Mime;
 using Disposito.SharedKernel.Contracts.Authentication;
 using Disposito.SharedKernel.Contracts.Events;
 using Disposito.SharedKernel.Contracts.Items;
+using Disposito.SharedKernel.Contracts.Settings;
 using Disposito.SharedKernel.Contracts.Users;
 
 namespace Disposito.Web.Api;
@@ -124,7 +125,17 @@ public class ApiClient(HttpClient http)
     public Task<ApiError?> RevokeItemApprovals(IReadOnlyList<int> itemIds, CancellationToken ct) =>
         SendItems("items/revoke-approval", itemIds, ct);
 
+    /* Settings */
+    public Task<ApiResult<SettingsResponse>> GetSettings(CancellationToken ct) =>
+        Send<SettingsResponse>(HttpMethod.Get, "settings", ct);
+
+    public Task<ApiError?> UpdateSettings(UpdateSettingsRequest request, CancellationToken ct) =>
+        Send(HttpMethod.Put, "settings", ct, request);
+
     /* Users */
+    public Task<ApiError?> ApproveUser(int userId, CancellationToken ct) =>
+        Send(HttpMethod.Put, $"users/{userId}/approval", ct);
+
     public Task<ApiResult<UserResponse>> CreateAdmin(
         CreateAdminRequest request,
         CancellationToken ct

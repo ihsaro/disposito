@@ -1,0 +1,38 @@
+@* Approves an account waiting for it, once asked by a button of the page. It has to be there even if nobody is waiting, as another admin may have just approved the last one. *@
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<ErrorAlert Error="_error" />
+
+<form id="@FormName" method="post" @formname="@FormName" @onsubmit="Approve" data-enhance>
+    <AntiforgeryToken />
+</form>
+
+@code {
+    public const string FormName = "user-approval";
+
+    private ApiError? _error;
+
+    [SupplyParameterFromForm(FormName = FormName)]
+    public int ApprovedUserId { get; set; }
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    /// <summary>
+    /// Page to show once done, which is the one the button is on
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required string ReturnUrl { get; set; }
+
+    private async Task Approve()
+    {
+        _error = await Api.ApproveUser(ApprovedUserId, HttpContext.RequestAborted);
+
+        if (_error is not null)
+            return;
+
+        HttpContext.ShowToast("Approved. They get an email to confirm their address.");
+        Navigation.NavigateTo(ReturnUrl);
+    }
+}

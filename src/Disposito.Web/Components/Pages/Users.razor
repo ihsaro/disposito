@@ -10,16 +10,22 @@
 </div>
 
 <ErrorAlert Error="_error" />
+<UserApproval ReturnUrl="/users" />
 
 <ul class="people">
-    @foreach (var user in _users.OrderByDescending(x => x.IsAdmin).ThenBy(x => x.EmailAddress))
+    @foreach (var user in _users.OrderByDescending(x => x.IsAwaitingApproval).ThenByDescending(x => x.IsAdmin).ThenBy(x => x.EmailAddress))
     {
-        <li>
+        <li class="person-row">
             <a class="person" href="@($"/users/{user.UserId}")">
                 <span class="avatar avatar-subtle" aria-hidden="true">@user.EmailAddress[..1].ToUpperInvariant()</span>
                 <span class="person-name">
-                    <span class="text-truncate">@user.EmailAddress</span>
-                    @if (!user.IsEmailConfirmed)
+                    @* Shown in full to whoever has to decide on it. *@
+                    <span class="@(user.IsAwaitingApproval ? "text-break" : "text-truncate")">@user.EmailAddress</span>
+                    @if (user.IsAwaitingApproval)
+                    {
+                        <span class="person-waiting">Waiting for approval</span>
+                    }
+                    else if (!user.IsEmailConfirmed)
                     {
                         <span class="fg-3">Not confirmed</span>
                     }
@@ -32,8 +38,15 @@
                 {
                     <span class="fg-3">You</span>
                 }
-                <i class="bi bi-arrow-right ms-auto" aria-hidden="true"></i>
+                @if (!user.IsAwaitingApproval)
+                {
+                    <i class="bi bi-arrow-right ms-auto" aria-hidden="true"></i>
+                }
             </a>
+            @if (user.IsAwaitingApproval)
+            {
+                <ApproveUserButton User="user" />
+            }
         </li>
     }
 </ul>

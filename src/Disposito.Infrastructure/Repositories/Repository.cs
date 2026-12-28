@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Disposito.Domain.Architecture.Specification.Interfaces;
 using Disposito.Domain.Entities;
 using Disposito.Domain.Repositories;
@@ -68,6 +69,16 @@ internal class Repository<T> : IRepository<T>
         ISpecification<T> specification,
         CancellationToken cancellationToken = default
     ) => await ApplySpecification(specification).AnyAsync(cancellationToken);
+
+    public virtual async Task<T?> FirstOrDefaultAsync(
+        CancellationToken cancellationToken = default
+    ) => await Table.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+
+    public virtual async Task<long> SumAsync(
+        ISpecification<T> specification,
+        Expression<Func<T, long>> selector,
+        CancellationToken cancellationToken = default
+    ) => await ApplySpecification(specification).SumAsync(selector, cancellationToken);
 
     private IQueryable<T> ApplySpecification(ISpecification<T> specification)
     {

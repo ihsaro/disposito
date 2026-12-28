@@ -13,6 +13,10 @@
             @if (_isManageable)
             {
                 <div class="d-flex align-items-center gap-3">
+                    @if (_user.IsAwaitingApproval)
+                    {
+                        <ApproveUserButton User="_user" />
+                    }
                     @if (_canBecomeAdmin)
                     {
                         <button type="button" class="btn-subtle" data-bs-toggle="dialog" data-bs-target="#make-admin">Make admin</button>
@@ -27,7 +31,11 @@
         </div>
         <p class="fg-3">
             @(_user.IsAdmin ? "Admin" : "Guest") · @_items.Count @(_items.Count == 1 ? "upload" : "uploads")
-            @if (!_user.IsEmailConfirmed)
+            @if (_user.IsAwaitingApproval)
+            {
+                <text> · Waiting for approval</text>
+            }
+            else if (!_user.IsEmailConfirmed)
             {
                 <text> · Email not confirmed yet</text>
             }
@@ -35,6 +43,7 @@
     </header>
 
     <ErrorAlert Error="_error" />
+    <UserApproval ReturnUrl="@($"/users/{UserId}")" />
     <ItemActions ReturnUrl="@($"/users/{UserId}")" />
 
     @if (_items.Count == 0)

@@ -16,6 +16,7 @@ public static class EventMappers
                 IsPublished: src.IsPublished,
                 Name: src.Name,
                 PerPersonItemLimit: src.PerPersonItemLimit,
+                PerPersonMegabyteLimit: src.PerPersonMegabyteLimit,
                 StartDate: src.StartDate
             );
         }
@@ -30,6 +31,7 @@ public static class EventMappers
             dest.IsPublished = src.IsPublished;
             dest.Name = src.Name;
             dest.PerPersonItemLimit = src.PerPersonItemLimit;
+            dest.PerPersonMegabyteLimit = src.PerPersonMegabyteLimit;
             dest.StartDate = src.StartDate;
         }
 
@@ -42,6 +44,7 @@ public static class EventMappers
                 IsPublished = src.IsPublished,
                 Name = src.Name,
                 PerPersonItemLimit = src.PerPersonItemLimit,
+                PerPersonMegabyteLimit = src.PerPersonMegabyteLimit,
                 StartDate = src.StartDate,
             };
         }

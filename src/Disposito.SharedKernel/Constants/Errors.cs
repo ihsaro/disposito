@@ -4,6 +4,7 @@ public static class Errors
 {
     /* Authentication */
     public const string AccountLockedOut = "AccountLockedOut";
+    public const string AccountNotApproved = "AccountNotApproved";
     public const string EmailNotConfirmed = "EmailNotConfirmed";
     public const string InvalidCredentials = "InvalidCredentials";
     public const string InvalidCurrentPassword = "InvalidCurrentPassword";
@@ -18,6 +19,8 @@ public static class Errors
     public const string InvalidEventDates = "InvalidEventDates";
     public const string InvalidEventName = "InvalidEventName";
     public const string InvalidPerPersonItemLimit = "InvalidPerPersonItemLimit";
+    public const string InvalidPerPersonMegabyteLimit = "InvalidPerPersonMegabyteLimit";
+    public const string MultipleUploadLimits = "MultipleUploadLimits";
 
     /* Items */
     public const string InvalidItemType = "InvalidItemType";
@@ -25,6 +28,7 @@ public static class Errors
     public const string ItemNotFound = "ItemNotFound";
     public const string NoItemSelected = "NoItemSelected";
     public const string NoItemUploaded = "NoItemUploaded";
+    public const string SizeLimitExceeded = "SizeLimitExceeded";
 
     /* Session */
     public const string NoAuthenticatedUser = "NoAuthenticatedUser";

@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224185942_ItemApproval";
+    public override string LastMigrationId => "20261228151649_EventSizeLimit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,45 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Disposito.Domain.Entities.ApplicationSettings", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("CreatedBy")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsRegistrationApprovalRequired")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("UpdatedBy")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.ToTable("ApplicationSettings");
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                        CreatedBy = 0,
+                        IsRegistrationApprovalRequired = false,
+                        UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                        UpdatedBy = 0
+                    });
+            });
 
         modelBuilder.Entity("Disposito.Domain.Entities.Event", b =>
             {
@@ -55,6 +94,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.Property<int?>("PerPersonItemLimit")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("PerPersonMegabyteLimit")
                     .HasColumnType("integer");
 
                 b.Property<DateOnly>("StartDate")
@@ -120,6 +162,76 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("EventId", "CreatedBy");
 
                 b.ToTable("Item");
+            });
+
+        modelBuilder.Entity("Disposito.Infrastructure.Identity.ApplicationUser", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("AccessFailedCount")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ConcurrencyStamp")
+                    .IsConcurrencyToken()
+                    .HasColumnType("text");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<bool>("EmailConfirmed")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsAwaitingApproval")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("LockoutEnabled")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("LockoutEnd")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("NormalizedEmail")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("NormalizedUserName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("PasswordHash")
+                    .HasColumnType("text");
+
+                b.Property<string>("PhoneNumber")
+                    .HasColumnType("text");
+
+                b.Property<bool>("PhoneNumberConfirmed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("SecurityStamp")
+                    .HasColumnType("text");
+
+                b.Property<bool>("TwoFactorEnabled")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("UserName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NormalizedEmail")
+                    .HasDatabaseName("EmailIndex");
+
+                b.HasIndex("NormalizedUserName")
+                    .IsUnique()
+                    .HasDatabaseName("UserNameIndex");
+
+                b.ToTable("AspNetUsers");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<int>", b =>
@@ -189,73 +301,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RoleId");
 
                 b.ToTable("AspNetRoleClaims");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser<int>", b =>
-            {
-                var id = b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<int>("AccessFailedCount")
-                    .HasColumnType("integer");
-
-                b.Property<string>("ConcurrencyStamp")
-                    .IsConcurrencyToken()
-                    .HasColumnType("text");
-
-                b.Property<string>("Email")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<bool>("EmailConfirmed")
-                    .HasColumnType("boolean");
-
-                b.Property<bool>("LockoutEnabled")
-                    .HasColumnType("boolean");
-
-                b.Property<DateTimeOffset?>("LockoutEnd")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("NormalizedEmail")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<string>("NormalizedUserName")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<string>("PasswordHash")
-                    .HasColumnType("text");
-
-                b.Property<string>("PhoneNumber")
-                    .HasColumnType("text");
-
-                b.Property<bool>("PhoneNumberConfirmed")
-                    .HasColumnType("boolean");
-
-                b.Property<string>("SecurityStamp")
-                    .HasColumnType("text");
-
-                b.Property<bool>("TwoFactorEnabled")
-                    .HasColumnType("boolean");
-
-                b.Property<string>("UserName")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.HasKey("Id");
-
-                b.HasIndex("NormalizedEmail")
-                    .HasDatabaseName("EmailIndex");
-
-                b.HasIndex("NormalizedUserName")
-                    .IsUnique()
-                    .HasDatabaseName("UserNameIndex");
-
-                b.ToTable("AspNetUsers");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
@@ -359,7 +404,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
             {
-                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
+                b.HasOne("Disposito.Infrastructure.Identity.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -368,7 +413,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
             {
-                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
+                b.HasOne("Disposito.Infrastructure.Identity.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -383,7 +428,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
+                b.HasOne("Disposito.Infrastructure.Identity.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -392,7 +437,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
             {
-                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
+                b.HasOne("Disposito.Infrastructure.Identity.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)

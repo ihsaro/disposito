@@ -2,6 +2,7 @@ using System.Reflection;
 using Disposito.Domain.Architecture.Persistence.Interfaces;
 using Disposito.Domain.Architecture.Session.Interfaces;
 using Disposito.Domain.Entities;
+using Disposito.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Disposito.Infrastructure.Persistence;
 
 public class ApplicationDbContext
-    : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int>,
+    : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>,
         IApplicationDbContext
 {
     private readonly ISessionAgent _session;

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Disposito.Domain.Architecture.Specification.Interfaces;
 using Disposito.Domain.Entities;
 
@@ -46,6 +47,13 @@ public interface IRepository<T>
     Task<bool> ExistsAsync(ISpecification<T> specification, CancellationToken ct = default);
 
     /// <summary>
+    /// Gets the entity with the lowest id, which suits tables made of a single row
+    /// </summary>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>Entity of type T, or null if there is none</returns>
+    Task<T?> FirstOrDefaultAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Gets a record based on specification
     /// </summary>
     /// <param name="specification">Specification condition</param>
@@ -78,6 +86,19 @@ public interface IRepository<T>
     /// <param name="ct">Cancellation token</param>
     /// <returns>IEnumerable of entities of type T</returns>
     Task<IEnumerable<T>> ListAsync(ISpecification<T> specification, CancellationToken ct = default);
+
+    /// <summary>
+    /// Adds up a number of the entities matching specification
+    /// </summary>
+    /// <param name="specification">Specification to be matched with</param>
+    /// <param name="selector">Number to be added up</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>Total, which is 0 if no entity matches</returns>
+    Task<long> SumAsync(
+        ISpecification<T> specification,
+        Expression<Func<T, long>> selector,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Updates an entity

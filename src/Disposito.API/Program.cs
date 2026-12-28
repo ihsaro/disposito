@@ -30,6 +30,7 @@ app.MapGroup(string.Empty)
     .MapAuthenticationEndpoints()
     .MapEventsEndpoints()
     .MapItemsEndpoints()
+    .MapSettingsEndpoints()
     .MapUsersEndpoints();
 
 app.Run();

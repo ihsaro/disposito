@@ -16,6 +16,7 @@ public static class UsersEndpoints
             .WithTags("Users")
             .RequireAuthorization(Policies.AdminOnly);
 
+        group.MapPut("{userId:int}/approval", ApproveUser);
         group.MapPost("admins", CreateAdmin);
         group.MapDelete("{userId:int}", DeleteUser);
         group.MapGet("{userId:int}", GetUser);
@@ -25,6 +26,23 @@ public static class UsersEndpoints
         group.MapDelete("{userId:int}/admin", RevokeAdmin);
 
         return app;
+    }
+
+    private static async Task<
+        Results<Ok<Result<UserResponse>>, JsonHttpResult<Result<UserResponse>>>
+    > ApproveUser(
+        [FromRoute] int userId,
+        [FromServices] IUserService userService,
+        CancellationToken ct
+    )
+    {
+        var result = await userService.ApproveUser(userId, ct);
+
+        return result switch
+        {
+            UserResponse => TypedResults.Ok(result),
+            Error error => TypedResults.Json(result, statusCode: (int)error.Type),
+        };
     }
 
     private static async Task<

@@ -10,6 +10,7 @@ public class UpsertEventRequest : IValidatableObject
     public required bool IsPublished { set; get; }
     public required string Name { get; set; }
     public int? PerPersonItemLimit { get; set; }
+    public int? PerPersonMegabyteLimit { get; set; }
     public required DateOnly StartDate { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -24,6 +25,19 @@ public class UpsertEventRequest : IValidatableObject
             yield return new ValidationResult(
                 Errors.InvalidPerPersonItemLimit,
                 [nameof(PerPersonItemLimit)]
+            );
+
+        if (PerPersonMegabyteLimit < 1)
+            yield return new ValidationResult(
+                Errors.InvalidPerPersonMegabyteLimit,
+                [nameof(PerPersonMegabyteLimit)]
+            );
+
+        // Uploads are limited either by number or by size.
+        if (PerPersonItemLimit is not null && PerPersonMegabyteLimit is not null)
+            yield return new ValidationResult(
+                Errors.MultipleUploadLimits,
+                [nameof(PerPersonItemLimit), nameof(PerPersonMegabyteLimit)]
             );
     }
 }

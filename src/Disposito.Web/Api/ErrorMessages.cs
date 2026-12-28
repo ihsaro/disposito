@@ -8,6 +8,8 @@ public static class ErrorMessages
     private static readonly Dictionary<string, string> Messages = new()
     {
         [Errors.AccountLockedOut] = "Too many attempts. Wait a few minutes, then try again.",
+        [Errors.AccountNotApproved] =
+            "An admin still has to approve your account. You'll get an email once they do.",
         [Errors.CannotDeleteOwnAccount] = "You can't delete your own account.",
         [Errors.CannotRevokeOwnAdminRights] = "You can't revoke your own admin rights.",
         [Errors.EmailNotConfirmed] = "The email of this account isn't confirmed yet.",
@@ -21,10 +23,13 @@ public static class ErrorMessages
         [Errors.InvalidItemType] = "Only photos and videos can be uploaded.",
         [Errors.InvalidLink] = "This link doesn't work anymore.",
         [Errors.InvalidPerPersonItemLimit] = "The number of shots has to be at least 1.",
+        [Errors.InvalidPerPersonMegabyteLimit] = "The size has to be at least 1 MB.",
         [Errors.ItemLimitExceeded] = "That's more than the shots you have left.",
         [Errors.ItemNotFound] = "Already deleted, so there was nothing left to change.",
+        [Errors.MultipleUploadLimits] = "Limit the uploads by number or by size, not both.",
         [Errors.NoItemSelected] = "Select at least one photo or video.",
         [Errors.NoItemUploaded] = "Choose at least one photo or video.",
+        [Errors.SizeLimitExceeded] = "That's more than the space you have left.",
         [Errors.UserNotFound] = "This account doesn't exist anymore.",
     };
 

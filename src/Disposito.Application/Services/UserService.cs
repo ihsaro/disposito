@@ -25,6 +25,19 @@ public class UserService(
     IStorageAgent storage
 ) : IUserService
 {
+    public async Task<Result<UserResponse>> ApproveUser(int userId, CancellationToken ct)
+    {
+        var existing = await identityAgent.GetUser(userId, ct);
+
+        return existing switch
+        {
+            UserAccount { IsAwaitingApproval: true } user => await ApproveUser(user, ct),
+            // Another admin may have just done it, in which case the email is already on its way.
+            UserAccount user => user.ToUserResponse(),
+            Error error => error,
+        };
+    }
+
     public async Task<Result<UserResponse>> CreateAdmin(
         CreateAdminRequest request,
         CancellationToken ct
@@ -37,13 +50,20 @@ public class UserService(
             request.EmailAddress,
             password: null,
             roles,
+            isAwaitingApproval: false,
             ct
         );
 
         return result switch
         {
             int userId => await SendInvitation(
-                new UserResponse(request.EmailAddress, IsEmailConfirmed: false, roles, userId)
+                new UserResponse(
+                    request.EmailAddress,
+                    IsAwaitingApproval: false,
+                    IsEmailConfirmed: false,
+                    roles,
+                    userId
+                )
             ),
             Error error => error,
         };
@@ -129,6 +149,28 @@ public class UserService(
             return new Error(Errors.CannotRevokeOwnAdminRights, ErrorType.BadRequest);
 
         var result = await identityAgent.RemoveRole(userId, Roles.Admin, ct);
+
+        return result switch
+        {
+            UserAccount user => user.ToUserResponse(),
+            Error error => error,
+        };
+    }
+
+    private async Task<Result<UserResponse>> ApproveUser(UserAccount account, CancellationToken ct)
+    {
+        // The email goes first, so that the account is still awaiting approval if it can't be sent, for
+        // the admin to try again. Once it is sent, the approval can no longer be cancelled.
+        var sent = await accountEmailService.SendConfirmation(
+            account.EmailAddress,
+            account.UserId,
+            ct
+        );
+
+        if (sent is Error notSent)
+            return notSent;
+
+        var result = await identityAgent.ApproveUser(account.UserId, CancellationToken.None);
 
         return result switch
         {

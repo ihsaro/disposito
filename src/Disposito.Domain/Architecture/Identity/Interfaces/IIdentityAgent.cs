@@ -14,12 +14,20 @@ public interface IIdentityAgent
     Task<Result<UserAccount>> AddRole(int userId, string role, CancellationToken ct);
 
     /// <summary>
+    /// Lets a user who was awaiting approval use its account, doing nothing if it already can
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>User along with every role of it, or a NotFound error if it does not exist</returns>
+    Task<Result<UserAccount>> ApproveUser(int userId, CancellationToken ct);
+
+    /// <summary>
     /// Checks the credentials of a user
     /// </summary>
     /// <param name="emailAddress">Email address of the user</param>
     /// <param name="password">Password of the user</param>
     /// <param name="ct">Cancellation token</param>
-    /// <returns>User along with every role of it, an Unauthorized error if the credentials are invalid or the user is locked out, or a Forbidden error if they are valid but the email is not confirmed yet</returns>
+    /// <returns>User along with every role of it, an Unauthorized error if the credentials are invalid, or if the user is locked out or awaiting approval, or a Forbidden error if they are valid but the email is not confirmed yet</returns>
     Task<Result<AuthenticatedUser>> Authenticate(
         string emailAddress,
         string password,
@@ -72,12 +80,14 @@ public interface IIdentityAgent
     /// <param name="emailAddress">Email address, also used as the user name</param>
     /// <param name="password">Password of the user, or null for the user to choose it with a token</param>
     /// <param name="roles">Roles to be assigned to the user</param>
+    /// <param name="isAwaitingApproval">Whether an admin has to approve the user before it can log in</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>Id of the created user, or a BadRequest error if the email or password is rejected</returns>
     Task<Result<int>> CreateUser(
         string emailAddress,
         string? password,
         IReadOnlyList<string> roles,
+        bool isAwaitingApproval,
         CancellationToken ct
     );
 
