@@ -6,4 +6,9 @@ public class ResetPasswordForm
 {
     [Required(ErrorMessage = "Enter a password.")]
     public string Password { get; set; } = string.Empty;
+
+    // Only there to catch typing mistakes, so the API doesn't know about it.
+    [Compare(nameof(Password), ErrorMessage = "The passwords don't match.")]
+    [Required(ErrorMessage = "Enter the password again.")]
+    public string PasswordConfirmation { get; set; } = string.Empty;
 }

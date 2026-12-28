@@ -141,6 +141,11 @@ public class ApiClient(HttpClient http)
         CancellationToken ct
     ) => Send<UserResponse>(HttpMethod.Post, "users/admins", ct, request);
 
+    public Task<ApiError?> DeleteOwnAccount(
+        DeleteOwnAccountRequest request,
+        CancellationToken ct
+    ) => Send(HttpMethod.Post, "authentication/delete-account", ct, request);
+
     public Task<ApiError?> DeleteUser(int userId, CancellationToken ct) =>
         Send(HttpMethod.Delete, $"users/{userId}", ct);
 

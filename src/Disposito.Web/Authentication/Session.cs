@@ -74,6 +74,12 @@ public static class Session
         public string? ActiveRole => user.FindFirst(RoleClaim)?.Value;
 
         /// <summary>
+        /// Whether the API lets the user delete its own account, which it refuses to admins even while they
+        /// act as a guest
+        /// </summary>
+        public bool CanDeleteAccount => !user.HasClaim(AssignedRoleClaim, Roles.Admin);
+
+        /// <summary>
         /// Whether the user is acting as an admin, which an admin may not be doing right now
         /// </summary>
         public bool IsAdmin => user.IsInRole(Roles.Admin);

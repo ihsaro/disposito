@@ -69,6 +69,30 @@ public class UserService(
         };
     }
 
+    public async Task<Result> DeleteOwnAccount(
+        DeleteOwnAccountRequest request,
+        CancellationToken ct
+    )
+    {
+        var userId = session.UserId;
+        var account = await identityAgent.GetUser(userId, ct);
+
+        if (account is Error notFound)
+            return notFound;
+
+        // As in DeleteUser. The session is of no help here, as it leaves out the roles that are not
+        // active, so an admin acting as a guest would go through.
+        if (account is UserAccount user && user.Roles.Contains(Roles.Admin))
+            return new Error(Errors.CannotDeleteOwnAccount, ErrorType.BadRequest);
+
+        if (await identityAgent.CheckPassword(userId, request.CurrentPassword, ct) is Error error)
+            return error;
+
+        await DeleteAccount(userId, ct);
+
+        return new Ok();
+    }
+
     public async Task<Result> DeleteUser(int userId, CancellationToken ct)
     {
         // Admins cannot delete themselves, so that there is always one left.
@@ -78,18 +102,7 @@ public class UserService(
         if (await identityAgent.GetUser(userId, ct) is Error error)
             return error;
 
-        var items = await GetItems(userId, ct);
-
-        // The items are deleted along with the user, hence their files too. These go first and the
-        // user goes last, so that a failure leaves the user behind and the deletion can be tried
-        // again. For the same reason, it can no longer be cancelled from here.
-        foreach (var item in items)
-            storage.Delete(item.FileReference);
-
-        itemRepository.Delete(items);
-        await db.CommitAsync(CancellationToken.None);
-
-        await identityAgent.DeleteUser(userId, CancellationToken.None);
+        await DeleteAccount(userId, ct);
 
         return new Ok();
     }
@@ -177,6 +190,22 @@ public class UserService(
             UserAccount user => user.ToUserResponse(),
             Error error => error,
         };
+    }
+
+    private async Task DeleteAccount(int userId, CancellationToken ct)
+    {
+        var items = await GetItems(userId, ct);
+
+        // The items are deleted along with the user, hence their files too. These go first and the
+        // user goes last, so that a failure leaves the user behind and the deletion can be tried
+        // again. For the same reason, it can no longer be cancelled from here.
+        foreach (var item in items)
+            storage.Delete(item.FileReference);
+
+        itemRepository.Delete(items);
+        await db.CommitAsync(CancellationToken.None);
+
+        await identityAgent.DeleteUser(userId, CancellationToken.None);
     }
 
     private Task<IEnumerable<Item>> GetItems(int userId, CancellationToken ct) =>

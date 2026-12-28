@@ -26,6 +26,10 @@
             {
                 <a class="menu-item" href="/settings"><i class="bi bi-gear" aria-hidden="true"></i> Settings</a>
             }
+            else if (context.User.CanDeleteAccount)
+            {
+                <a class="menu-item" href="/account-settings"><i class="bi bi-gear" aria-hidden="true"></i> Settings</a>
+            }
             <a class="menu-item" href="/change-password"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>
             <form method="post" @formname="logout" @onsubmit="LogOut">
                 <AntiforgeryToken />

@@ -1,0 +1,18 @@
+@page "/account-settings"
+@attribute [Authorize]
+
+<PageTitle>Settings · Disposito</PageTitle>
+
+<div class="narrow narrow-lg">
+    <h1>Settings</h1>
+
+    @* The password is asked for on a page of its own. Browsers fill it in by themselves, so a single click
+       would be enough to delete the account from here. *@
+    <section class="d-flex flex-wrap align-items-center justify-content-between gap-4">
+        <div>
+            <h2>Delete account</h2>
+            <p class="fg-3">Your account and everything you uploaded, for good.</p>
+        </div>
+        <a class="btn-subtle theme-danger" href="/delete-account">Delete account</a>
+    </section>
+</div>

@@ -15,6 +15,7 @@ public static class AuthenticationEndpoints
 
         group.MapPost("/change-password", ChangePassword).RequireAuthorization();
         group.MapPost("/confirm-email", ConfirmEmail);
+        group.MapPost("/delete-account", DeleteOwnAccount).RequireAuthorization();
         group.MapPost("/forgot-password", ForgotPassword);
         group.MapPost("/login", Login);
         group.MapPost("/register", Register);
@@ -52,6 +53,24 @@ public static class AuthenticationEndpoints
         // HttpResults.Ok clashes with Result's Ok case, hence the discard.
         return result switch
         {
+            Error => TypedResults.BadRequest(result),
+            _ => TypedResults.Ok(result),
+        };
+    }
+
+    private static async Task<
+        Results<Ok<Result>, BadRequest<Result>, NotFound<Result>>
+    > DeleteOwnAccount(
+        [FromBody] DeleteOwnAccountRequest request,
+        [FromServices] IUserService userService,
+        CancellationToken ct
+    )
+    {
+        var result = await userService.DeleteOwnAccount(request, ct);
+
+        return result switch
+        {
+            Error { Type: ErrorType.NotFound } => TypedResults.NotFound(result),
             Error => TypedResults.BadRequest(result),
             _ => TypedResults.Ok(result),
         };

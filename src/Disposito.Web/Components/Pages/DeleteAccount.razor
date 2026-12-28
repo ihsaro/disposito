@@ -1,0 +1,59 @@
+@page "/delete-account"
+@attribute [Authorize]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Delete account · Disposito</PageTitle>
+
+<div class="narrow">
+    <h1>Delete account</h1>
+
+    @if (HttpContext.User.CanDeleteAccount)
+    {
+        <p class="fg-2">Your account goes away for good, along with every photo and video you uploaded, even the ones shared with everyone. This can't be undone, so download what you want to keep first.</p>
+        <ErrorAlert Error="_error" />
+
+        <EditForm Model="Form" FormName="delete-account" OnValidSubmit="Delete" class="vstack gap-6">
+            <DataAnnotationsValidator />
+            <PasswordField Id="current-password" autocomplete="current-password" @bind-Value="Form!.CurrentPassword">Enter it to confirm that it's you.</PasswordField>
+            <div class="d-flex align-items-center gap-4">
+                <button type="submit" class="btn-solid theme-danger">Delete my account</button>
+                <a class="btn-text" href="/account-settings">Cancel</a>
+            </div>
+        </EditForm>
+    }
+    else
+    {
+        <p class="fg-2">Admins can't delete their own account, so that there is always one left. Ask another admin to revoke your admin rights, then log in again and come back here.</p>
+    }
+</div>
+
+@code {
+    private ApiError? _error;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private DeleteAccountForm? Form { get; set; }
+
+    protected override void OnInitialized() => Form ??= new DeleteAccountForm();
+
+    private async Task Delete()
+    {
+        _error = await Api.DeleteOwnAccount(
+            new DeleteOwnAccountRequest { CurrentPassword = Form!.CurrentPassword },
+            HttpContext.RequestAborted
+        );
+
+        if (_error is not null)
+        {
+            Form.CurrentPassword = string.Empty;
+            return;
+        }
+
+        await HttpContext.SignOutAsync();
+        HttpContext.ShowToast("Your account and your uploads are deleted.");
+        Navigation.NavigateTo("/");
+    }
+}

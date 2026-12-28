@@ -39,7 +39,8 @@ else
                 <div id="email-help" class="form-text">We'll send you a link to confirm it.</div>
                 <ValidationMessage For="() => Form!.EmailAddress" />
             </div>
-            <NewPasswordField @bind-Value="Form!.Password" />
+            <PasswordField Id="new-password" autocomplete="new-password" minlength="6" @bind-Value="Form!.Password"><PasswordRules /></PasswordField>
+            <PasswordField Id="password-confirmation" Label="Confirm password" autocomplete="new-password" @bind-Value="Form!.PasswordConfirmation" />
             <button type="submit" class="btn-solid theme-inverse btn-lg">Create an account</button>
         </EditForm>
 
@@ -56,12 +57,12 @@ else
     public required HttpContext HttpContext { get; set; }
 
     [SupplyParameterFromForm]
-    private CredentialsForm? Form { get; set; }
+    private RegisterForm? Form { get; set; }
 
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
-    protected override void OnInitialized() => Form ??= new CredentialsForm();
+    protected override void OnInitialized() => Form ??= new RegisterForm();
 
     private async Task SignUp()
     {
@@ -80,6 +81,7 @@ else
             case ApiError error:
                 _error = error;
                 Form.Password = string.Empty;
+                Form.PasswordConfirmation = string.Empty;
                 break;
         }
     }

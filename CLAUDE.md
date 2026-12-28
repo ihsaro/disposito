@@ -80,7 +80,9 @@ These were learned along the way:
 - "Forgot your password?" sends a link valid for 1 hour, which works once. Using it also confirms the email and lifts a lockout, as it proves that the email belongs to the person. The answer is the same whether or not the account exists.
 - Links open a page with a button instead of acting right away, because some mail scanners open every link.
 - Changing the password takes the current one. Every other session ends, and the current one goes on.
-- Passwords need 6 characters, with an upper and a lower case letter, a digit and a symbol. After 5 wrong ones, the account is locked for 5 minutes, on the login and change password pages together. These are the defaults of ASP.NET Core Identity.
+- A new password is asked for twice, when signing up, choosing one from a link or changing it, to catch typing mistakes. Only the website compares them: the API gets the password once.
+- **Guests can delete their own account**, with **Delete account** on their page **Settings**, which asks for their password. Everything they uploaded is deleted with it, shared or not, and all their sessions end. No email is sent, and the same address can sign up again. Admins can't, see [below](#admins).
+- Passwords need 6 characters, with an upper and a lower case letter, a digit and a symbol. After 5 wrong ones, the account is locked for 5 minutes, for logging in, changing the password and deleting the account together. These are the defaults of ASP.NET Core Identity.
 - An email that can be asked for by anyone (new confirmation link, password reset) is sent at most once a minute per address. The ones sent at sign-up and to a new admin don't count.
 - If the first email can't be sent, the account is deleted again, so that the person can retry with the same address.
 
@@ -89,13 +91,13 @@ These were learned along the way:
 - **Admins always have both roles.** On the website they act as admin after logging in, and can switch to guest, for example to upload. They then see exactly what guests see.
 - The first admin is made with `scripts/create-admin.sql`, from a confirmed account.
 - Admins create others with **People > New admin**, which takes an email that has no account yet and sends an invitation: a link valid for 1 hour to choose a password. **Make admin** does it for an existing account, if its email is confirmed. No email is sent then.
-- Deleting an account deletes its items and their files. Admins can't delete their own account, so there is always one left.
+- Deleting an account deletes its items and their files. Admins can't delete their own account, so there is always one left. This is true even while they act as a guest: another admin has to revoke their rights first.
 - **Revoke admin** turns another admin back into a guest, who keeps the account, the password and the uploads. It takes effect at once, by ending every session of that person. No email is sent. Admins can't revoke their own rights, for the same reason as above. For someone who hasn't accepted the invitation yet, its link stops working, and "Forgot your password?" gives a new one.
 - Roles are read when logging in, so a new admin has to log out and in again. Admins created by email aren't affected.
 
 ### Settings
 
-Admins choose these for the whole application, on the page **Settings** of the account menu. They are off at first, and apply right away.
+Admins choose these for the whole application, on the page **Settings** of the account menu. They are off at first, and apply right away. The page **Settings** of guests is another one, for their own account.
 
 | Setting | When it is on |
 | --- | --- |
@@ -182,7 +184,7 @@ Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U p
 | `PerPersonMegabyteLimit` | int, optional | `UploadedAtUtc` | timestamp |
 | `Items` | Navigation | | |
 
-- `Item` has an index on `EventId, CreatedBy`. **`CreatedBy` is the uploader**, and has no foreign key: `UserService.DeleteUser` deletes the items itself.
+- `Item` has an index on `EventId, CreatedBy`. **`CreatedBy` is the uploader**, and has no foreign key: `UserService` deletes the items itself, along with the account.
 - `ApplicationSettings` has the [settings](#settings): `IsRegistrationApprovalRequired` (bool). The migration adds its only row, so nothing has to create it, and `FirstOrDefaultAsync` reads it.
 - Accounts are in the tables of ASP.NET Core Identity (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`...), with `int` ids. The user name is the email. Emails are unique. They are the class `ApplicationUser`, which adds `IsAwaitingApproval` to the one of Identity. It never leaves Infrastructure: other layers know `UserAccount`, `AuthenticatedUser` or the id.
 - Roles are seeded by the first migration through `RoleConfiguration`: `Admin` is 1 and `User` is 2. Their `ConcurrencyStamp` is written in the code, as a generated one would change with every migration.
@@ -244,7 +246,7 @@ An agent goes in the API only if it needs the HTTP request or the setup of the A
 - The access token is a JWT (HS256) lasting 1 hour, with `sub` (the id), `email`, one `role` per role, and `session_stamp`. There is no refresh token. Claims keep these short names, as `MapInboundClaims` is off.
 - `session_stamp` is a hash of Identity's security stamp, which changes with the password. `RemoveRole` renews it too, as Identity doesn't when a role is removed. `SessionValidator` compares it on every request, for one small query. A session therefore ends at once when the password changes, a role is removed or the account is deleted. Adding a role doesn't end it.
 - **`X-Active-Role` header:** `ActiveRoleTransformation` takes away every other role for that request. Without it, all roles apply, so an admin calling the API directly can also upload. It can only remove roles: an unknown one leaves none. ASP.NET Core runs it after each successful authentication, and only supports one `IClaimsTransformation`.
-- Endpoints use `Policies.AdminOnly` and `Policies.UserOnly`, never the name of a role. What depends on data is checked in the service, with `session.UserId` and `session.IsInRole`. What someone may not see gets the same 404 as what doesn't exist.
+- Endpoints use `Policies.AdminOnly` and `Policies.UserOnly`, never the name of a role. What depends on data is checked in the service, with `session.UserId` and `session.IsInRole`. The latter only knows the active roles: what admins can't do even while acting as a guest takes the roles of `IIdentityAgent`, as in `UserService.DeleteOwnAccount`. What someone may not see gets the same 404 as what doesn't exist.
 
 ### Approving accounts
 
@@ -274,6 +276,7 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 | `POST /authentication/forgot-password` | Anyone | `emailAddress` | 200 | 429, 500 |
 | `POST /authentication/reset-password` | Anyone | `userId`, `token`, `newPassword` | 200 | 400 `InvalidLink` or about the password |
 | `POST /authentication/change-password` | Logged in | `currentPassword`, `newPassword` | 200, new `accessToken` | 400 `InvalidCurrentPassword`, `AccountLockedOut` or about the password |
+| `POST /authentication/delete-account` | Logged in, except admins | `currentPassword` | 200 | 400 `InvalidCurrentPassword`, `AccountLockedOut` or `CannotDeleteOwnAccount` |
 | `GET /events` | Logged in | | 200, events by start date | |
 | `GET /events/{id}` | Logged in | | 200, event | 404 `EventNotFound` |
 | `POST /events` | Admin | event | 201, event | 400 |
@@ -314,6 +317,7 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 - After a success, call `HttpContext.ShowToast` with a short sentence, then go to a page with `NavigateTo`, so that reloading doesn't send the form again. Every operation has a toast, and errors are shown by `ErrorAlert` instead. Neither `NavigateTo` nor `NotFound` stops the method: `return` if there is more after it.
 - Each form has its own name. Use an `EditForm`, or a `<form method="post" @formname @onsubmit>` with an `<AntiforgeryToken />`. The form has to be rendered again for its handler to run, which is why `ItemActions` is on the page even without items, the dialogs to make and revoke an admin whatever the role, `UserApproval` even if nobody is waiting, and `UploadForm` while uploading even if the limit was just lowered.
 - **Forms with a `DataAnnotationsValidator` are checked in the browser by Blazor**, from the attributes of their model such as `[Required]`, and not by the browser itself: `required` or `min` on a field alone does nothing there. What `IValidatableObject` checks only runs on the server. A rule that depends on another field can still be an attribute, like `RequiredBySize` in `EventForm`. Disabled fields are skipped, and not sent.
+- **The rules of a field inside another component never reach the browser**, only the server checks them then. A component for a field has to be the input itself, like `PasswordField`, which inherits `InputText`.
 - **A checkbox that is off isn't sent either.** If nothing else is, `[SupplyParameterFromForm]` gives `null`, as if no form was submitted: `Settings.razor` creates an empty one then, or turning its only setting off would save nothing.
 - Addresses from a link or a form go through `LocalUrl.OrDefault` before being opened.
 - Hiding a button protects nothing: the API has to refuse it as well.
@@ -322,7 +326,7 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 
 ### Session
 
-`HttpContext.StartSession` puts the token in the encrypted, `HttpOnly` cookie `disposito`, along with the id, the email, every role (`assigned_role`) and the active one (`role`). It ends together with the token. `User.IsAdmin` means acting as admin right now, and `User.OtherRole` is the one to switch to. When the API answers 401 to a token, `SessionExpiredMiddleware` logs out and goes to the login page, with the way back in `returnUrl`.
+`HttpContext.StartSession` puts the token in the encrypted, `HttpOnly` cookie `disposito`, along with the id, the email, every role (`assigned_role`) and the active one (`role`). It ends together with the token. `User.IsAdmin` means acting as admin right now, `User.OtherRole` is the one to switch to, and `User.CanDeleteAccount` is false for admins whatever the role they act with. When the API answers 401 to a token, `SessionExpiredMiddleware` logs out and goes to the login page, with the way back in `returnUrl`.
 
 The cookie is not the JWT itself, which is inside as the token `access_token`. To decrypt it: a `TicketDataFormat` with the keys of `web-keys-data`, the application name `/app/` (with the slash) and the purposes `Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware`, `Cookies` and `v2`.
 
@@ -334,6 +338,8 @@ The cookie is not the JWT itself, which is inside as the token `access_token`. T
 | `/register`, `/login`, `/forgot-password`, `/resend-confirmation` | Anyone | Account forms. |
 | `/confirm-email`, `/reset-password` | Anyone | Opened from emails, with `userId` and `token` |
 | `/change-password` | Logged in | Keeps the session and the active role |
+| `/account-settings` | Logged in | Settings of a guest's own account: deleting it. Admins have no link to it, not even while acting as a guest, as there is nothing for them |
+| `/delete-account` | Logged in | Opened from there. Asks for the password, then logs out. Tells admins why they can't |
 | `/events` | Logged in | Happening now, Coming up, Past |
 | `/events/{id}?view=` | Logged in | Guests: `gallery` (approved) and `mine`, with the upload form. Admins: `review` and `gallery`. Opens the first view that has something |
 | `/events/{id}/items/{itemId}?view=` | Logged in | One item in full, dark, with previous and next. Approving in `review` goes on to the next item |
@@ -349,10 +355,10 @@ Not pages: `POST /role` switches role. `GET /media/{id}` and `/media/{id}/downlo
 - `ContactSheet`: the list of items, one per row: checkbox, picture, then details and actions. Needs `ItemActions` on the page, and `SelectionBar` before it.
 - `SelectionBar`: always visible above the list and while scrolling, greyed out until something is selected. **Select all**, Approve, Stop sharing, Download, Delete, only showing what makes sense for the list.
 - `ItemActions`: the forms that carry out these actions, for one or several items.
-- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top, which makes it `data-permanent`, as an open dialog that Blazor updates would leave the page impossible to click on), `UploadForm` (shots or megabytes left, drop zone), `UserApproval` (the form that approves an account, for every `ApproveUserButton` of the page), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `Thumbnail`, `EventSection`, `NewPasswordField`, `ResendConfirmationButton`, `ErrorAlert`, `ToastArea` (in `App.razor`), `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
+- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top, which makes it `data-permanent`, as an open dialog that Blazor updates would leave the page impossible to click on), `UploadForm` (shots or megabytes left, drop zone), `UserApproval` (the form that approves an account, for every `ApproveUserButton` of the page), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `Thumbnail`, `EventSection`, `PasswordField` (for every password, with an eye to show it), `PasswordRules` (the text below a new one), `ResendConfirmationButton`, `ErrorAlert`, `ToastArea` (in `App.razor`), `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
 - `Web/Display` words the responses, as extension members: dates, `IsViewable`, addresses of files.
 
-JavaScript is limited to six small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews, and closes it once done), `upload.js` (checks size and number of files), `busy.js` (disables buttons, and marks the one to show a spinner in), `toast.js` and `toggle.js` (enables or disables fields along with a checkbox). They can import each other and Bootstrap, thanks to the `ImportMap` in `App.razor`: without it, Bootstrap would be loaded twice, as the names of the files change with their content, and handle each click twice. For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
+JavaScript is limited to seven small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews, and closes it once done), `upload.js` (checks size and number of files), `busy.js` (disables buttons, and marks the one to show a spinner in), `toast.js`, `password.js` (the eye, which is turned off when the form is sent, and checks the confirmation again when the password changes) and `toggle.js` (enables or disables fields along with a checkbox). They can import each other and Bootstrap, thanks to the `ImportMap` in `App.razor`: without it, Bootstrap would be loaded twice, as the names of the files change with their content, and handle each click twice. For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
 
 ### Look
 
@@ -520,6 +526,9 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | First admin through SQL, from an existing account | The owner preferred a script. A `seed-admin` command in the API was built, then dropped. The password never appears in the script or in git |
 | `POST /users/admins` refuses an email that has an account | Making an existing account an admin has to be done on purpose, with `PUT /users/{id}/admin` |
 | Admins keep the `User` role | They want to upload too. An earlier version replaced the role, which was wrong |
+| Deleting one's own account asks for the password | It can't be undone, and someone else could be holding the phone |
+| The option is on a settings page, and the password on the next one | The owner wanted it with the settings rather than in the menu. Browsers fill in passwords by themselves, so having both on one page would delete an account in a single click |
+| It is a `POST` with the other account actions, and not a `DELETE` | It has a body, for the password, which isn't reliable on a `DELETE` |
 | Revoking admin rights ends the sessions of that person | The access token holds the roles, so they would have stayed an admin for up to an hour |
 | Limits belong to each event, and not to the settings | They were in the settings at first, on top of the number that events already had. The owner had forgotten about that one, and wanted them only there |
 | An event is limited by number or by size | The owner wanted one or the other, never both at once |
@@ -544,7 +553,7 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | MailKit, and Mailpit for development | Microsoft advises against `SmtpClient`. MailKit is used in production too, Mailpit isn't |
 | A session check on every request | Tokens used to work for up to an hour after a password change or deletion. Revoking admin rights relies on it too |
 
-**History:** projects, `Result`, entities and persistence (8 to 17 December 2026), authentication and events (22 and 23), Docker, items, users, viewing and approval (23 to 25), then on 25 December the website, both roles, seeding, selection and zip, SharedKernel and the migrations container. Emails and passwords came on 26 and 27 December, and the settings and the limit by size on 28 December.
+**History:** projects, `Result`, entities and persistence (8 to 17 December 2026), authentication and events (22 and 23), Docker, items, users, viewing and approval (23 to 25), then on 25 December the website, both roles, seeding, selection and zip, SharedKernel and the migrations container. Emails and passwords came on 26 and 27 December, and the settings, the limit by size and deleting one's own account on 28 December.
 
 **Related repositories of the owner:** `ihsaro/skills` has the skill `setup-clean-dotnet-application`, which creates new solutions with this architecture and doesn't follow later changes made here. `ihsaro/ihsaro.github.io` is their website, for which an article about Disposito was written.
 
@@ -567,12 +576,13 @@ Known, and left as they are until the owner asks for more. Mention them when the
 - HEIC, HEIF, 3GP, MKV and AVI can't be shown by all browsers, so they appear as an icon and can only be downloaded.
 - Several uploads at the same moment can exceed the shots or megabytes per person.
 - Two admins revoking or deleting each other at the same moment can leave no admin. `scripts/create-admin.sql` makes one again.
+- A file uploaded at the very moment its account is deleted can stay behind, without an uploader.
 - If the API stops between saving a file and its reference, the file stays behind unused.
 - Logins last 1 hour. The email of an account can't be changed.
 - "Today" is the day of the server, which is UTC in Docker.
 - After confirming their email, people land on the list of events, and not on the event whose link they first opened.
 - Emails with characters other than letters, digits and `-._@+`, such as an apostrophe, are refused by Identity.
-- `null` as an email in the authentication requests gives a 500, as they have no validation. The website never sends it.
+- `null` as an email or a password in the authentication requests gives a 500, as they have no validation. The website never sends it.
 - If someone else deletes an item while its page is open, deleting it there shows a general error page.
 - On phones 320 px wide, the menu makes the pages of admins slightly too wide. A long email does the same to the page of an item, for admins.
 - **Download** on a single item is a link that the browser handles by itself, so it is neither disabled nor followed by a toast.

@@ -50,6 +50,15 @@ public interface IIdentityAgent
     );
 
     /// <summary>
+    /// Checks the password of a user who is already logged in, before something that can't be undone
+    /// </summary>
+    /// <param name="userId">Id of the user</param>
+    /// <param name="password">Password of the user</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>Ok, or a BadRequest error if the password is wrong or the user is locked out</returns>
+    Task<Result.Result> CheckPassword(int userId, string password, CancellationToken ct);
+
+    /// <summary>
     /// Confirms that the email address of a user is its own
     /// </summary>
     /// <param name="userId">Id of the user</param>

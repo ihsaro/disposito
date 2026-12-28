@@ -107,6 +107,25 @@ public class IdentityAgent(ApplicationDbContext db, UserManager<ApplicationUser>
         return await ToAuthenticatedUser(user);
     }
 
+    public async Task<Result> CheckPassword(int userId, string password, CancellationToken ct)
+    {
+        var user = await GetIdentityUser(userId);
+
+        if (await userManager.IsLockedOutAsync(user))
+            return new Error(Errors.AccountLockedOut, ErrorType.BadRequest);
+
+        if (!await userManager.CheckPasswordAsync(user, password))
+        {
+            // Counts towards the same lockout as logging in, so that the password cannot be guessed here.
+            await userManager.AccessFailedAsync(user);
+            return new Error(Errors.InvalidCurrentPassword, ErrorType.BadRequest);
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        return new Ok();
+    }
+
     public async Task<Result> ConfirmEmail(int userId, string token, CancellationToken ct)
     {
         var user = await userManager.FindByIdAsync(userId.ToString());

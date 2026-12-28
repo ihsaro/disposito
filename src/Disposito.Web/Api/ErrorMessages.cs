@@ -10,7 +10,8 @@ public static class ErrorMessages
         [Errors.AccountLockedOut] = "Too many attempts. Wait a few minutes, then try again.",
         [Errors.AccountNotApproved] =
             "An admin still has to approve your account. You'll get an email once they do.",
-        [Errors.CannotDeleteOwnAccount] = "You can't delete your own account.",
+        [Errors.CannotDeleteOwnAccount] =
+            "Admins can't delete their own account. Ask another admin to revoke your admin rights first.",
         [Errors.CannotRevokeOwnAdminRights] = "You can't revoke your own admin rights.",
         [Errors.EmailNotConfirmed] = "The email of this account isn't confirmed yet.",
         [Errors.EmailNotSent] = "The email couldn't be sent. Please try again in a minute.",

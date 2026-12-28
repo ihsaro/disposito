@@ -2,7 +2,7 @@
 
 Disposito is a digital disposable camera for events such as weddings, parties and festivals. Guests upload the photos and videos they take, and admins approve the ones that everyone gets to see.
 
-- **Guests** sign up, then upload photos and videos to an event. They see their own uploads and everything that has been shared. An event can limit how many shots each person gets, just like a real disposable camera, or how many megabytes.
+- **Guests** sign up, then upload photos and videos to an event. They see their own uploads and everything that has been shared, and can delete their account along with all they uploaded. An event can limit how many shots each person gets, just like a real disposable camera, or how many megabytes.
 - **Admins** create the events, decide which uploads are shared, and manage the accounts. In the settings, they can choose to approve everyone who signs up. They are guests too: they can switch to guest at any time to upload their own photos.
 
 It runs as six containers:

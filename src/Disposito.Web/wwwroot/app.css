@@ -182,8 +182,13 @@ main.container {
   font-size: var(--bs-font-size-sm);
 }
 
-.form-control.invalid {
+.form-control:is(.invalid, :has(> .invalid)) {
   border-color: var(--bs-danger-border);
+}
+
+/* Edge has an eye of its own, which would come next to the one of the page. */
+::-ms-reveal {
+  display: none;
 }
 
 .page-message,
