@@ -72,7 +72,7 @@ There is nothing to see yet. Next, [create an admin](#creating-an-admin), who ca
 
 ## Creating an admin
 
-Everyone who signs up is a guest. The first admin is made with a script, [`scripts/create-admin.sql`](scripts/create-admin.sql), from an account that already exists.
+Everyone who signs up is a guest. The first admin is made with a script, from an account that already exists.
 
 1. Sign up on <http://localhost:5145/register>. The email doesn't have to exist, as nothing is really sent.
 
@@ -83,13 +83,13 @@ Everyone who signs up is a guest. The first admin is made with a script, [`scrip
    Windows (PowerShell):
 
    ```powershell
-   Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com
+   powershell -ExecutionPolicy Bypass -File scripts/create-admin.ps1 admin@example.com
    ```
 
    macOS and Linux:
 
    ```bash
-   docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com < scripts/create-admin.sql
+   sh scripts/create-admin.sh admin@example.com
    ```
 
    It worked if the output contains `"admin@example.com" is now an admin.` If no account has that email, or if it isn't confirmed, the script fails and changes nothing.
@@ -102,7 +102,7 @@ Admins can then create others on the website, without the script. On the **Peopl
 
 ## Seeding test data
 
-For development, [`scripts/seed-test-data.sql`](scripts/seed-test-data.sql) fills the database with:
+For development, a script fills the database with:
 
 - **9 guests**, from `alice@example.com` to `ivan@example.com`. They get the password that account 1 has at that moment.
 - **8 events**, which are past, happening now or coming up. Some limit the shots per person, and one is a draft that only admins see. They have no photos yet.
@@ -115,13 +115,13 @@ It needs account 1, which is the first one that signed up on a new database. If 
 Windows (PowerShell):
 
 ```powershell
-Get-Content scripts/seed-test-data.sql | docker compose exec -T database psql -U postgres -d disposito
+powershell -ExecutionPolicy Bypass -File scripts/seed-test-data.ps1
 ```
 
 macOS and Linux:
 
 ```bash
-docker compose exec -T database psql -U postgres -d disposito < scripts/seed-test-data.sql
+sh scripts/seed-test-data.sh
 ```
 
 It worked if the output contains `9 test users created.` and `8 test events created.` If there is no account 1, the script fails and changes nothing.

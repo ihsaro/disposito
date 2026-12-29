@@ -8,7 +8,11 @@
     <File Path="Directory.Packages.props" />
   </Folder>
   <Folder Name="/Solution Items/scripts/">
+    <File Path="scripts/create-admin.ps1" />
+    <File Path="scripts/create-admin.sh" />
     <File Path="scripts/create-admin.sql" />
+    <File Path="scripts/seed-test-data.ps1" />
+    <File Path="scripts/seed-test-data.sh" />
     <File Path="scripts/seed-test-data.sql" />
   </Folder>
   <Folder Name="/src/">

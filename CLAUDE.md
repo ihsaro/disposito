@@ -160,14 +160,20 @@ To get a token for calling the API directly:
 
 ### Scripts
 
-Both run with `psql`, stop at the first error and change nothing then. Their header has the commands for PowerShell, Bash and other databases.
+Two SQL scripts do the work. They run with `psql`, stop at the first error and change nothing then. Their header has the commands for PowerShell, Bash and other databases.
 
 - `scripts/create-admin.sql` takes `-v email=...`, refuses unknown or unconfirmed emails, and adds both roles to the account. The password is never involved.
 - `scripts/seed-test-data.sql` adds 9 confirmed guests, `alice@example.com` to `ivan@example.com`, and 8 events that are past, current or coming up, one of them a draft. It needs account 1 and copies its password hash, so the guests have the same password. Running it again only adds what is missing. For development only.
 
-```powershell
-Get-Content scripts/create-admin.sql | docker compose exec -T database psql -U postgres -d disposito -v email=admin@example.com
-```
+Each has a `.ps1` for Windows and a `.sh` for macOS and Linux next to it, which run it in the database of `compose.yaml` from any folder, and fail when it fails. A change to one is needed in the other.
+
+| | Windows | macOS and Linux |
+| --- | --- | --- |
+| Create an admin | `powershell -ExecutionPolicy Bypass -File scripts/create-admin.ps1 admin@example.com` | `sh scripts/create-admin.sh admin@example.com` |
+| Add the test data | `powershell -ExecutionPolicy Bypass -File scripts/seed-test-data.ps1` | `sh scripts/seed-test-data.sh` |
+
+- Windows refuses to run scripts by default, hence `-ExecutionPolicy Bypass`, which only counts for that run.
+- They always use `compose.yaml`, so that test data can't end up in production, where the first admin is made with the command at the top of `compose.production.yaml`.
 
 ## 5. Data
 
@@ -513,7 +519,7 @@ docker compose -p dtest -f compose.yaml -f <path>/override.yaml down -v --rmi lo
 Always pass `-p dtest`: without it, these commands act on the owner's containers, and `down -v` deletes their data.
 
 - Get the link of an email from Mailpit: `GET /api/v1/search?query=to:someone@example.com` gives the `ID`, then `/view/{ID}.txt` the text.
-- For an admin: sign up, confirm, run `create-admin.sql` with `docker compose -p dtest exec -T database psql ...`, then log in.
+- For an admin: sign up, confirm, run `COMPOSE_PROJECT_NAME=dtest sh scripts/create-admin.sh <email>`, then log in. Without that variable, the scripts act on the owner's database.
 - Try each rule as nobody, a guest, another guest, an admin, and an admin acting as guest. For pages, use a real browser.
 - `compose.production.yaml` is tried together with `compose.local.yaml`, also with `-p dtest`: the owner may have their own copy running as `disposito-production`, which uses the same ports. To try the emails with TLS, use a mail server with a certificate instead of Mailpit as it is. MailKit checks that the certificate isn't revoked, so a homemade one needs a revocation list that the API can download.
 - In Git Bash, `/items` is turned into a Windows path: put `MSYS_NO_PATHCONV=1` before the docker command.
