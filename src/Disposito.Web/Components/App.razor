@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="@HttpContext.ChosenTheme">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="@(HttpContext.ChosenTheme ?? "light dark")" />
     <BasePath />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["lib/bootstrap-icons/font/bootstrap-icons.min.css"]" />
@@ -23,6 +23,7 @@
     <script type="module" src="@Assets["js/confirm.js"]"></script>
     <script type="module" src="@Assets["js/password.js"]"></script>
     <script type="module" src="@Assets["js/selection.js"]"></script>
+    <script type="module" src="@Assets["js/theme.js"]"></script>
     <script type="module" src="@Assets["js/toast.js"]"></script>
     <script type="module" src="@Assets["js/toggle.js"]"></script>
     <script type="module" src="@Assets["js/upload.js"]"></script>
@@ -31,3 +32,10 @@
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    protected override void OnInitialized() => HttpContext.KeepTheme();
+}

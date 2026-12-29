@@ -114,10 +114,16 @@ main.container {
   min-height: 4rem;
 }
 
+/* On phones too narrow for the whole menu, the name wraps below the camera, where it is cut off. */
 .brand {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .625rem;
+  overflow: hidden;
+  height: 1.25rem;
+  min-width: 1.75rem;
+  line-height: 1.25rem;
   color: var(--bs-fg-body);
   font-weight: 600;
   letter-spacing: -.02em;
@@ -134,6 +140,27 @@ main.container {
 
 .nav-underline .nav-link.active {
   font-weight: 500;
+}
+
+.theme-toggle {
+  --bs-btn-active-border-color: transparent;
+}
+
+.theme-toggle > button {
+  /* Also the colour of the line between both halves, which has none otherwise. */
+  --bs-btn-color: var(--bs-fg-body);
+  justify-content: center;
+  width: 2.25rem;
+  padding-inline: 0;
+}
+
+.theme-toggle > [data-bs-toggle] {
+  width: 1.5rem;
+  font-size: .75rem;
+}
+
+.theme-toggle .menu-item {
+  white-space: nowrap;
 }
 
 .account {

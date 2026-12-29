@@ -329,6 +329,7 @@ JSON is in camel case. A success is the value itself, or `{}` if there is none. 
 - Hiding a button protects nothing: the API has to refuse it as well.
 - **Buttons are disabled while their form is being handled**, by `busy.js` and for every form, without anything to add to a new one. All the buttons of the form are, as they would interfere with each other, and the one that was clicked gets a spinner before its text, in place of its icon if it has one. They are enabled again when the page is updated or left, when the download starts, when the user stops waiting, or when the server can't be reached. `data-busy` marks the ones it disabled, and is `clicked` for the one with the spinner, which is only made of CSS: Blazor could mistake an element for the icon while updating the page.
 - **Toasts** go through the cookie `disposito-toast`, which `toast.js` shows and removes. It can be read by scripts, so it must never hold anything private. It lasts a minute at most.
+- **The theme** is in the cookie `disposito-theme`, `dark` or `light`, and there is none when following the system. `theme.js` writes it and changes the page at once. `Theme.cs` reads it, for `App.razor` to send the page with the right `data-bs-theme`, and renews it for a year on every `GET`. It belongs to the browser, not to the account.
 
 ### Session
 
@@ -361,19 +362,19 @@ Not pages: `POST /role` switches role. `GET /media/{id}` and `/media/{id}/downlo
 - `ContactSheet`: the list of items, one per row: checkbox, picture, then details and actions. Needs `ItemActions` on the page, and `SelectionBar` before it.
 - `SelectionBar`: always visible above the list and while scrolling, greyed out until something is selected. **Select all**, Approve, Stop sharing, Download, Delete, only showing what makes sense for the list.
 - `ItemActions`: the forms that carry out these actions, for one or several items.
-- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top, which makes it `data-permanent`, as an open dialog that Blazor updates would leave the page impossible to click on), `UploadForm` (shots or megabytes left, drop zone), `UserApproval` (the form that approves an account, for every `ApproveUserButton` of the page), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `Thumbnail`, `EventSection`, `PasswordField` (for every password, with an eye to show it), `PasswordRules` (the text below a new one), `ResendConfirmationButton`, `ErrorAlert`, `ToastArea` (in `App.razor`), `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
+- `ConfirmDialog` (with `IsInPlace` to update the page without going back to its top, which makes it `data-permanent`, as an open dialog that Blazor updates would leave the page impossible to click on), `UploadForm` (shots or megabytes left, drop zone), `UserApproval` (the form that approves an account, for every `ApproveUserButton` of the page), `RoleSwitch` (in the account menu, and **Upload as a guest** on an event), `ThemeToggle` (in `Layout`, left of the avatar, or of **Log in** for visitors: a split button that switches between light and dark, with a menu for light, dark or system), `Thumbnail`, `EventSection`, `PasswordField` (for every password, with an eye to show it), `PasswordRules` (the text below a new one), `ResendConfirmationButton`, `ErrorAlert`, `ToastArea` (in `App.razor`), `EmptyState`, `PageMessage`, `CameraIllustration`. The form models are next to them.
 - `Web/Display` words the responses, as extension members: dates, `IsViewable`, addresses of files.
 
-JavaScript is limited to seven small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews, and closes it once done), `upload.js` (checks size and number of files), `busy.js` (disables buttons, and marks the one to show a spinner in), `toast.js`, `password.js` (the eye, which is turned off when the form is sent, and checks the confirmation again when the password changes) and `toggle.js` (enables or disables fields along with a checkbox). They can import each other and Bootstrap, thanks to the `ImportMap` in `App.razor`: without it, Bootstrap would be loaded twice, as the names of the files change with their content, and handle each click twice. For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
+JavaScript is limited to eight small modules in `wwwroot/js`, which listen on `document` as pages are updated in place: `selection.js` (checkboxes, also by clicking the empty space of a row, but not its texts, buttons or picture), `confirm.js` (fills in the delete dialog, with up to four previews, and closes it once done), `upload.js` (checks size and number of files), `busy.js` (disables buttons, and marks the one to show a spinner in), `theme.js`, `toast.js`, `password.js` (the eye, which is turned off when the form is sent, and checks the confirmation again when the password changes) and `toggle.js` (enables or disables fields along with a checkbox). They can import each other and Bootstrap, thanks to the `ImportMap` in `App.razor`: without it, Bootstrap would be loaded twice, as the names of the files change with their content, and handle each click twice. For anything else that moves, use the `data-bs-*` attributes of Bootstrap.
 
 ### Look
 
-Minimal, elegant and responsive, as the owner asked: black and white with a single accent, `--film`, the orange of the dates printed on film. Geist for text, Geist Mono for stamps and counters. Items look like frames of a contact sheet. Light and dark follow the system, except for the viewer, which is always dark. Texts are short, friendly and sometimes about film, like "Your film is still blank".
+Minimal, elegant and responsive, as the owner asked: black and white with a single accent, `--film`, the orange of the dates printed on film. Geist for text, Geist Mono for stamps and counters. Items look like frames of a contact sheet. Light and dark follow the system unless the user chooses one, except for the viewer, which is always dark. In CSS, use `light-dark()` and never `prefers-color-scheme`, which ignores that choice. Texts are short, friendly and sometimes about film, like "Your film is still blank".
 
 - **Bootstrap is version 6 (`6.0.0-alpha.2`)**, which differs from 5: `dropdown` is `menu`, `modal` is `dialog`, `btn btn-primary` is `btn-solid theme-primary`, `text-muted` is `fg-3`. Check <https://getbootstrap.com/docs/6.0/> rather than memory. It needs Chrome or Edge 138, Safari 26 or Firefox 147.
 - Its styles are in CSS layers, so `wwwroot/app.css` wins without `!important`. Prefer its classes to adding new ones.
 - Libraries are listed in `libman.json` and committed in `wwwroot/lib`. Never edit them there.
-- Keep it accessible: labels on icon buttons, focus outlines, the title focused after each navigation, `prefers-reduced-motion`. Check phone and desktop sizes, light and dark, as an admin and as a guest.
+- Keep it accessible: labels on icon buttons, focus outlines, the title focused after each navigation, `prefers-reduced-motion`. The navigation bar is full on phones: the name next to the camera gives way when it has to, down to 320 px. Check phone and desktop sizes, light and dark, as an admin and as a guest.
 
 ## 9. Settings and Docker
 
@@ -555,6 +556,8 @@ Always pass `-p dtest`: without it, these commands act on the owner's containers
 | Token inside an encrypted cookie | Scripts can't steal it, and its content stays private |
 | Login blocked until the email is confirmed | Simplest and safest rule, although guests have to open an email before their first photo |
 | Toasts through a cookie, and not `TempData` | `TempData` only works in pages, while switching role and downloading a zip are endpoints, and a download opens no page at all. The same cookie tells `busy.js` that a download has started |
+| The theme is in a cookie, and not in `localStorage` | The server sends the page in the right theme, so it never flashes in the wrong one. Updating the page in place would also remove a `data-bs-theme` that the server doesn't know about |
+| The server renews the cookie of the theme | Safari forgets after a week the cookies that scripts write |
 | Toasts replaced the notices of the login and change password pages | The owner asked for a toast after every operation, and both would say the same |
 | MailKit, and Mailpit for development | Microsoft advises against `SmtpClient`. MailKit is used in production too, Mailpit isn't |
 | A session check on every request | Tokens used to work for up to an hour after a password change or deletion. Revoking admin rights relies on it too |
@@ -590,5 +593,6 @@ Known, and left as they are until the owner asks for more. Mention them when the
 - Emails with characters other than letters, digits and `-._@+`, such as an apostrophe, are refused by Identity.
 - `null` as an email or a password in the authentication requests gives a 500, as they have no validation. The website never sends it.
 - If someone else deletes an item while its page is open, deleting it there shows a general error page.
-- On phones 320 px wide, the menu makes the pages of admins slightly too wide. A long email does the same to the page of an item, for admins.
+- On phones 320 px wide, a long email makes the page of an item slightly too wide, for admins.
+- Choosing a theme only reaches the other open tabs once they open another page.
 - **Download** on a single item is a link that the browser handles by itself, so it is neither disabled nor followed by a toast.

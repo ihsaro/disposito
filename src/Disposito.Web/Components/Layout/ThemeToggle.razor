@@ -1,0 +1,33 @@
+@* Split button for the theme, handled by theme.js: its first half goes from light to dark and back, and its second one opens the list of themes. *@
+<div class="btn-group btn-group-divider theme-toggle">
+    <button type="button" class="btn-subtle" aria-label="Switch between light and dark mode" title="Switch between light and dark mode" data-theme-switch>
+        <i class="bi @_themes.First(x => x.Value == _current).Icon" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn-subtle" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" aria-label="Choose a theme" title="Choose a theme">
+        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+    </button>
+    <div class="menu">
+        @foreach (var (value, icon, name) in _themes)
+        {
+            <button type="button" class="menu-item @(value == _current ? "selected" : null)" aria-current="@(value == _current ? "true" : null)" data-theme="@value">
+                <i class="bi @icon" aria-hidden="true"></i> @name <i class="bi bi-check-lg menu-item-check" aria-hidden="true"></i>
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private const string _system = "system";
+
+    private static readonly (string Value, string Icon, string Name)[] _themes =
+    [
+        (Theme.Light, "bi-sun", "Light mode"),
+        (Theme.Dark, "bi-moon", "Dark mode"),
+        (_system, "bi-display", "System theme"),
+    ];
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    private string _current => HttpContext.ChosenTheme ?? _system;
+}
